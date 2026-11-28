@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react'
 import type { CRMEntry, ContactStatus } from '../crm/types'
 import { calculateTotal } from '../crm/totalCost'
 import WeeklyAvailability from './WeeklyAvailability'
 
 interface Props {
+  locationsControl: ReactNode
   languages?: string | null
   entry: CRMEntry
   calculatorOpen: boolean
@@ -22,6 +24,7 @@ const statuses: { value: ContactStatus; label: string }[] = [
 ]
 
 export default function CRMFields({
+  locationsControl,
   languages,
   entry,
   calculatorOpen,
@@ -49,6 +52,8 @@ export default function CRMFields({
           ))}
         </select>
       </td>
+
+      <td>{locationsControl}</td>
 
       <td className="crm-total">
         <button

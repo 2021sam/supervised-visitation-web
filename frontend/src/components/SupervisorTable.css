@@ -471,3 +471,63 @@
 .language-filter-actions button {
   cursor: pointer;
 }
+
+
+/* Published provider locations */
+.provider-locations-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.provider-locations-toggle:hover {
+  background: rgba(128, 128, 128, 0.12);
+}
+
+.provider-locations-toggle[aria-expanded="true"] .expand-triangle {
+  transform: rotate(90deg);
+}
+
+.provider-locations-row > td {
+  padding: 20px;
+  background: rgba(128, 128, 128, 0.06);
+}
+
+.provider-locations-panel {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 16px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 8px;
+}
+
+
+/* Published locations table */
+.published-locations {
+  overflow-x: auto;
+}
+
+.published-locations-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  text-align: left;
+}
+
+.supervisor-table .published-locations-table th,
+.supervisor-table .published-locations-table td {
+  min-width: 0;
+  padding: 10px 12px;
+  white-space: normal;
+  vertical-align: top;
+}
+
+.published-locations-table td:last-child {
+  font-weight: 600;
+}

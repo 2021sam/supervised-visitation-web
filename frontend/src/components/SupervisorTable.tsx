@@ -11,6 +11,8 @@ import { useCRM } from '../crm/useCRM'
 import { getEffectiveEntry } from '../crm/effectiveEntry'
 import CRMFields from './CRMFields'
 import CostCalculator from './CostCalculator'
+import ProviderLocationsToggle from './ProviderLocationsToggle'
+import PublishedPreferredLocations from './PublishedPreferredLocations'
 import ProviderVisibility from './ProviderVisibility'
 import './SupervisorTable.css'
 
@@ -35,6 +37,7 @@ export default function SupervisorTable({
   const [languageFilterOpen, setLanguageFilterOpen] = useState(false)
 
   const [openCalculator, setOpenCalculator] = useState<number | null>(null)
+  const [openLocations, setOpenLocations] = useState<number | null>(null)
 
   const [sort, setSort] = useState<SortConfig>({
     field: showDistance ? 'distance' : 'name',
@@ -67,6 +70,10 @@ export default function SupervisorTable({
 
     if (!hidden && openCalculator === supervisorId) {
       setOpenCalculator(null)
+    }
+
+    if (!hidden && openLocations === supervisorId) {
+      setOpenLocations(null)
     }
   }
 
@@ -158,6 +165,7 @@ export default function SupervisorTable({
               sort={sort}
               onSort={handleSort}
             />
+            <th scope="col">Locations</th>
             <SortableHeader
               label="Total ($)"
               field="totalCost"
@@ -194,7 +202,7 @@ export default function SupervisorTable({
         <tbody>
           {languageFilterOpen && (
             <tr className="language-filter-row">
-              <td colSpan={showDistance ? 10 : 9}>
+              <td colSpan={showDistance ? 11 : 10}>
                 <LanguageSelector
                   panel
                   languages={languages}
@@ -208,7 +216,7 @@ export default function SupervisorTable({
           )}
           {sortedSupervisors.length === 0 && (
             <tr>
-              <td colSpan={showDistance ? 10 : 9}>
+              <td colSpan={showDistance ? 11 : 10}>
                 {supervisors.length === 0
                   ? 'No providers match the required languages. Adjust the language filter.'
                   : 'All providers in these results are hidden. Select Show hidden or restore them.'}
@@ -243,6 +251,19 @@ export default function SupervisorTable({
               <td><ProviderContact supervisor={supervisor} /></td>
 
               <CRMFields
+                locationsControl={
+                  <ProviderLocationsToggle
+                    count={supervisor.preferred_locations?.length ?? 0}
+                    open={openLocations === supervisor.supervisor_id}
+                    onToggle={() =>
+                      setOpenLocations(previous =>
+                        previous === supervisor.supervisor_id
+                          ? null
+                          : supervisor.supervisor_id
+                      )
+                    }
+                  />
+                }
                 languages={supervisor.languages}
                 calculatorOpen={openCalculator === supervisor.supervisor_id}
                 onToggleCalculator={() =>
@@ -261,9 +282,21 @@ export default function SupervisorTable({
                 }
               />
             </tr>
+            {openLocations === supervisor.supervisor_id && (
+              <tr className="provider-locations-row">
+                <td colSpan={showDistance ? 11 : 10}>
+                  <div className="provider-locations-panel">
+                    <PublishedPreferredLocations
+                      locations={supervisor.preferred_locations ?? []}
+                    />
+                  </div>
+                </td>
+              </tr>
+            )}
+
             {openCalculator === supervisor.supervisor_id && (
               <tr className="calculator-row">
-                <td colSpan={showDistance ? 10 : 9}>
+                <td colSpan={showDistance ? 11 : 10}>
                   <CostCalculator
                     onClose={() => setOpenCalculator(null)}
                     entry={getEffectiveEntry(

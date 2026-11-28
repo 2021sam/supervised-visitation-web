@@ -45,6 +45,8 @@ def public_profile(registration):
     for field in PUBLIC_COLUMNS:
         result[field] = registration.get(field)
 
+    result["reference_point"] = None
+
     if registration.get("calendar_visibility") != "public":
         result["calendar_url"] = None
 

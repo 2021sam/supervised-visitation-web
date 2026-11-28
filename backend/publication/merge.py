@@ -2,10 +2,13 @@
 
 from backend.publication.merge_plan import build_merge_plan
 from backend.publication.public_fields import public_profile
+from backend.publication.locations import publish_locations
 from backend.publication.schema import PUBLIC_COLUMNS
 
 
 def remove_listing(db, supervisor_id):
+    publish_locations(db, supervisor_id, [])
+
     db.execute(
         "DELETE FROM supervisor_courts WHERE supervisor_id = ?",
         (supervisor_id,),
@@ -122,6 +125,11 @@ def apply_merge_plan(db, plan):
                 update_counties(
                     db, supervisor_id, item["registration"]
                 )
+                publish_locations(
+                    db,
+                    supervisor_id,
+                    item["registration"].get("preferred_locations", []),
+                )
                 counts["updated"] += 1
         else:
             registration = item["registration"]
@@ -138,6 +146,11 @@ def apply_merge_plan(db, plan):
 
             update_counties(db, supervisor_id, registration)
 
+            publish_locations(
+                db,
+                supervisor_id,
+                registration.get("preferred_locations", []),
+            )
             counts["inserted"] += 1
 
     return counts

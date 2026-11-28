@@ -15,11 +15,14 @@ import { fetchStates } from '../api/states'
 import type { State } from '../types/state'
 import type { County } from '../types/county'
 import ProfilePhoto from './ProfilePhoto'
+import PreferredLocations from './PreferredLocations'
+import type { PreferredLocation } from '../types/preferredLocation'
 import PublicationActions from './PublicationActions'
 import './RegistrationForm.css'
 
 export default function RegistrationForm() {
   const [values, setValues] = useState<Profile>({})
+  const [locations, setLocations] = useState<PreferredLocation[]>([])
   const [counties, setCounties] = useState<County[]>([])
   const [states, setStates] = useState<State[]>([])
   const [photo, setPhoto] = useState<string | null>(null)
@@ -48,7 +51,7 @@ export default function RegistrationForm() {
       .then((data) => {
         if (!active) return
 
-        const source = data.profile ?? data.prefill ?? {}
+        const source = (data.profile ?? data.prefill ?? {}) as Profile
         const initial: Profile = {}
 
         for (const [field] of [
@@ -85,6 +88,7 @@ export default function RegistrationForm() {
         initial.calendar_visibility ??= 'public'
 
         setValues(initial)
+        setLocations(data.profile?.preferred_locations ?? [])
         setPhoto(
           typeof data.profile?.profile_photo === 'string'
             ? data.profile.profile_photo
@@ -163,7 +167,10 @@ export default function RegistrationForm() {
           : Math.round(Number(value) * 1000)
       }
 
-      const result = await saveProfile(payload)
+      const result = await saveProfile({
+        ...payload,
+        preferred_locations: locations,
+      })
       setProfileSaved(true)
       setProfileStatus(String(result.profile?.status ?? 'hidden'))
       setDirty(false)
@@ -324,11 +331,16 @@ export default function RegistrationForm() {
           textField(field, label)
         )}
 
-        <small>
-          Use a nearby public landmark, shopping center or
-          intersection as your reference point, rather than
-          your private home address.
-        </small>
+        <PreferredLocations
+          locations={locations}
+          states={states}
+          defaultState={stateCode}
+          onChange={(next) => {
+            setLocations(next)
+            setDirty(true)
+            setMessage('')
+          }}
+        />
 
         <label>
           Calendar link visibility

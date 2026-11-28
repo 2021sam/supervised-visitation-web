@@ -1,4 +1,5 @@
 import type { Supervisor } from '../types/supervisor'
+import PublishedPreferredLocations from './PublishedPreferredLocations'
 
 interface Props {
   supervisor: Supervisor
@@ -21,7 +22,6 @@ export default function SupervisorDetails({ supervisor: s }: Props) {
     ['Service areas', s.service_area],
     ['Counties served', s.service_counties],
     ['Languages', s.languages],
-    ['Public reference address', s.reference_point],
     ['Accepting new clients', yesNo(s.accepting_new_clients)],
     ['Supervised visitation', yesNo(s.supervised_visitation)],
     ['Supervised exchange', yesNo(s.supervised_exchange)],
@@ -46,7 +46,14 @@ export default function SupervisorDetails({ supervisor: s }: Props) {
     ? calendar
     : null
 
-  if (!fields.length && !safeCalendar && !s.profile_photo) {
+  const locations = s.preferred_locations ?? []
+
+  if (
+    !fields.length &&
+    !safeCalendar &&
+    !s.profile_photo &&
+    !locations.length
+  ) {
     return null
   }
 
@@ -85,6 +92,10 @@ export default function SupervisorDetails({ supervisor: s }: Props) {
             {value}
           </p>
         ))}
+
+        <PublishedPreferredLocations
+          locations={locations}
+        />
 
         {safeCalendar && (
           <p>

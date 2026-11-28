@@ -7,6 +7,7 @@ from pathlib import Path
 
 from backend.registration.database import DATABASE_PATH
 from backend.registration.travel_rates import read_travel_rates
+from backend.registration.locations import read_locations
 from backend.publication.registration_status import publication_action
 
 
@@ -35,6 +36,11 @@ def read_registrations(database_path=DATABASE_PATH):
                     registration["registration_id"],
                 )
             )
+
+            if publication_action(registration) == "publish":
+                registration["preferred_locations"] = read_locations(
+                    db, registration["registration_id"]
+                )
 
             registrations.append(registration)
 

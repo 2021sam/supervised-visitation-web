@@ -3,6 +3,10 @@
 from contextlib import closing
 
 from backend.registration.database import DATABASE_PATH, connect
+from backend.registration.locations import (
+    read_locations,
+    save_locations,
+)
 from backend.registration.travel_rates import (
     RATE_UNITS,
     read_travel_rates,
@@ -68,6 +72,9 @@ def get_profile(email, database_path=DATABASE_PATH):
         return {
             **dict(row),
             **read_travel_rates(db, row["registration_id"]),
+            "preferred_locations": read_locations(
+                db, row["registration_id"]
+            ),
         }
 
 
@@ -77,12 +84,20 @@ def save_profile(email, values, database_path=DATABASE_PATH):
     if not email:
         raise ValueError("Verified account email is required.")
 
-    unknown = set(values) - set(EDITABLE_FIELDS) - set(RATE_UNITS)
+    unknown = (
+        set(values)
+        - set(EDITABLE_FIELDS)
+        - set(RATE_UNITS)
+        - {"preferred_locations"}
+    )
 
     if unknown:
         raise ValueError(
             f"Unsupported profile fields: {sorted(unknown)}"
         )
+
+    locations_provided = "preferred_locations" in values
+    locations = values.get("preferred_locations")
 
     rates = {
         field: value
@@ -121,6 +136,11 @@ def save_profile(email, values, database_path=DATABASE_PATH):
         save_travel_rates(
             db, registration["registration_id"], rates
         )
+
+        if locations_provided:
+            save_locations(
+                db, registration["registration_id"], locations
+            )
 
         if values:
             assignments = ", ".join(

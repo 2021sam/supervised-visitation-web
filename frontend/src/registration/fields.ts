@@ -13,7 +13,6 @@ export const preferredFields = [
   ['languages', 'Languages spoken'],
   ['service_area', 'Service area'],
   ['calendar_url', 'Calendar link'],
-  ['reference_point', 'Public Reference Address'],
 ] as const
 
 export const booleanFields = [

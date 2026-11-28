@@ -244,6 +244,139 @@ class RegistrationAPITests(unittest.TestCase):
         )
         self.assertIsNone(self.read().json()["profile"])
 
+    def example_location(self, **changes):
+        return {
+            "location_name": "Example Library",
+            "address": "100 Main Street",
+            "city": "Danville",
+            "state_code": "CA",
+            "zip_code": "94526",
+            "location_type": "indoor",
+            "location_fee": 20000,
+            **changes,
+        }
+
+    def test_save_preferred_locations(self):
+        self.sign_in()
+
+        locations = [
+            self.example_location(),
+            self.example_location(
+                location_name="Example Park",
+                location_type="outdoor",
+                location_fee=0,
+            ),
+        ]
+
+        response = self.save({
+            "first_name": "Test",
+            "preferred_locations": locations,
+        })
+
+        self.assertEqual(
+            response.status_code, 200, response.text
+        )
+        self.assertEqual(
+            self.read().json()["profile"]["preferred_locations"],
+            locations,
+        )
+
+    def test_unrelated_update_preserves_locations(self):
+        self.sign_in()
+        locations = [self.example_location()]
+
+        self.save({"preferred_locations": locations})
+        response = self.save({"first_name": "Updated"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["profile"]["preferred_locations"],
+            locations,
+        )
+
+    def test_clear_preferred_locations(self):
+        self.sign_in()
+
+        self.save({
+            "preferred_locations": [self.example_location()]
+        })
+
+        response = self.save({"preferred_locations": []})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            self.read().json()["profile"]["preferred_locations"],
+            [],
+        )
+
+    def test_invalid_location_rolls_back_profile(self):
+        self.sign_in()
+        locations = [self.example_location()]
+
+        self.save({
+            "first_name": "Original",
+            "price_per_mile": 725,
+            "preferred_locations": locations,
+        })
+
+        response = self.save({
+            "first_name": "Changed",
+            "price_per_mile": 900,
+            "preferred_locations": [
+                self.example_location(location_fee=-1)
+            ],
+        })
+
+        self.assertEqual(response.status_code, 422)
+
+        profile = self.read().json()["profile"]
+
+        self.assertEqual(profile["first_name"], "Original")
+        self.assertEqual(profile["price_per_mile"], 725)
+        self.assertEqual(
+            profile["preferred_locations"], locations
+        )
+
+    def test_invalid_location_payload(self):
+        self.sign_in()
+
+        for value in (None, {}, "invalid", 123, [None]):
+            with self.subTest(value=value):
+                response = self.save({
+                    "preferred_locations": value
+                })
+                self.assertEqual(response.status_code, 422)
+
+        self.assertIsNone(self.read().json()["profile"])
+
+    def test_preferred_location_account_isolation(self):
+        self.sign_in()
+        locations = [self.example_location()]
+
+        self.save({"preferred_locations": locations})
+
+        self.sign_in("other@example.invalid")
+        self.save({"preferred_locations": []})
+
+        self.assertEqual(
+            self.read().json()["profile"]["preferred_locations"],
+            [],
+        )
+
+        self.sign_in()
+
+        self.assertEqual(
+            self.read().json()["profile"]["preferred_locations"],
+            locations,
+        )
+
+    def test_preferred_locations_require_authentication(self):
+        response = self.save({
+            "preferred_locations": [self.example_location()]
+        })
+
+        self.assertEqual(response.status_code, 401)
+
     def test_photo_lifecycle(self):
         self.sign_in()
         self.save({"first_name": "Test"})

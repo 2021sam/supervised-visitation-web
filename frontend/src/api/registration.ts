@@ -1,14 +1,23 @@
 export type ProfileValue = string | number | null
 export type Profile = Record<string, ProfileValue>
 
+import type { PreferredLocation } from '../types/preferredLocation'
+
+export type ProfilePayload = Record<
+  string,
+  ProfileValue | PreferredLocation[]
+> & {
+  preferred_locations?: PreferredLocation[]
+}
+
 export interface RegistrationResponse {
   account_email: string
-  profile: Profile | null
+  profile: ProfilePayload | null
   prefill?: Profile | null
   publication_success?: boolean | null
 }
 
-async function request(values?: Profile): Promise<RegistrationResponse> {
+async function request(values?: ProfilePayload): Promise<RegistrationResponse> {
   const response = await fetch('/api/registration/profile', {
     method: values ? 'PATCH' : 'GET',
     credentials: 'same-origin',
@@ -31,7 +40,7 @@ async function request(values?: Profile): Promise<RegistrationResponse> {
 }
 
 export const fetchProfile = () => request()
-export const saveProfile = (values: Profile) => request(values)
+export const saveProfile = (values: ProfilePayload) => request(values)
 
 export type PublicationAction = 'publish' | 'hide' | 'delete'
 

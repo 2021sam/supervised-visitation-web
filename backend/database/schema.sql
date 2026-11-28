@@ -43,3 +43,36 @@ CREATE TABLE IF NOT EXISTS supervisor_sources (
 
 CREATE INDEX IF NOT EXISTS idx_supervisor_sources_supervisor
 ON supervisor_sources(supervisor_id);
+
+
+-- Published preferred visitation locations.
+
+CREATE TABLE IF NOT EXISTS supervisor_locations (
+    location_id INTEGER PRIMARY KEY,
+
+    supervisor_id INTEGER NOT NULL
+        REFERENCES supervisors(supervisor_id) ON DELETE CASCADE,
+
+    location_name TEXT NOT NULL,
+    address TEXT NOT NULL,
+    city TEXT NOT NULL,
+    state_code TEXT NOT NULL,
+    zip_code TEXT NOT NULL,
+
+    location_type TEXT NOT NULL CHECK (
+        location_type IN ('indoor', 'outdoor', 'both')
+    ),
+
+    location_fee INTEGER CHECK (
+        location_fee IS NULL OR (
+            typeof(location_fee) = 'integer'
+            AND location_fee >= 0
+        )
+    ),
+
+    latitude REAL,
+    longitude REAL
+);
+
+CREATE INDEX IF NOT EXISTS idx_supervisor_locations_provider
+    ON supervisor_locations(supervisor_id);

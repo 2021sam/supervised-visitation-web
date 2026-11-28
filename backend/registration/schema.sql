@@ -358,3 +358,42 @@ CREATE INDEX IF NOT EXISTS idx_registration_rates_provider
 
 CREATE INDEX IF NOT EXISTS idx_registration_rates_search
     ON registration_rates(rate_type, amount);
+
+
+-- Provider-selected public visitation locations.
+
+CREATE TABLE IF NOT EXISTS registration_locations (
+    location_id INTEGER PRIMARY KEY,
+    registration_id INTEGER NOT NULL
+        REFERENCES registrations(registration_id) ON DELETE CASCADE,
+
+    location_name TEXT NOT NULL
+        CHECK (length(trim(location_name)) > 0),
+    address TEXT NOT NULL
+        CHECK (length(trim(address)) > 0),
+    city TEXT NOT NULL
+        CHECK (length(trim(city)) > 0),
+    state_code TEXT NOT NULL
+        CHECK (state_code GLOB '[A-Z][A-Z]'),
+    zip_code TEXT NOT NULL
+        CHECK (zip_code GLOB '[0-9][0-9][0-9][0-9][0-9]'),
+
+    location_type TEXT NOT NULL CHECK (
+        location_type IN ('indoor', 'outdoor', 'both')
+    ),
+
+    location_fee INTEGER CHECK (
+        location_fee IS NULL OR (
+            typeof(location_fee) = 'integer'
+            AND location_fee >= 0
+        )
+    ),
+
+    latitude REAL CHECK (latitude BETWEEN -90 AND 90),
+    longitude REAL CHECK (longitude BETWEEN -180 AND 180),
+
+    CHECK ((latitude IS NULL) = (longitude IS NULL))
+);
+
+CREATE INDEX IF NOT EXISTS idx_registration_locations_provider
+    ON registration_locations(registration_id);

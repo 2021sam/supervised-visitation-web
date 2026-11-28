@@ -1,12 +1,16 @@
 import sqlite3
 import unittest
 
+from unittest.mock import patch
+from backend.database.supervisors import list_supervisors
+
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from backend.registration.database import initialize, connect
 from backend.registration.travel_rates import save_travel_rates
+from backend.registration.locations import save_locations
 from backend.publication.rebuild import rebuild_directory
 
 
@@ -84,6 +88,28 @@ class TestDirectoryRebuild(unittest.TestCase):
                         )
                     """)
 
+            library = {
+                "location_name": "Example Library",
+                "address": "100 Main Street",
+                "city": "Danville",
+                "state_code": "CA",
+                "zip_code": "94526",
+                "location_type": "indoor",
+                "location_fee": 0,
+            }
+
+            park = {
+                **library,
+                "location_name": "Example Park",
+                "location_type": "outdoor",
+                "location_fee": 20000,
+            }
+
+            with closing(connect(registration)) as db:
+                with db:
+                    save_locations(db, 1, [library, park])
+                    save_locations(db, 2, [library])
+
             private_before = registration.read_bytes()
 
             for _ in range(2):
@@ -113,6 +139,71 @@ class TestDirectoryRebuild(unittest.TestCase):
                 registration.read_bytes(), private_before
             )
 
+            with closing(sqlite3.connect(destination)) as db:
+                self.assertEqual(db.execute("""
+                    SELECT location_name, location_type, location_fee
+                    FROM supervisor_locations
+                    WHERE supervisor_id = ?
+                    ORDER BY location_name
+                """, (supervisor_id,)).fetchall(), [
+                    ("Example Library", "indoor", 0),
+                    ("Example Park", "outdoor", 20000),
+                ])
+
+                self.assertEqual(db.execute("""
+                    SELECT COUNT(*) FROM supervisor_locations
+                    WHERE supervisor_id = -2
+                """).fetchone()[0], 1)
+
+                self.assertEqual(db.execute("""
+                    SELECT COUNT(*) FROM supervisor_locations
+                """).fetchone()[0], 3)
+
+            with patch(
+                "backend.database.supervisors.DATABASE",
+                destination,
+            ):
+                providers = {
+                    provider["supervisor_id"]: provider
+                    for provider in list_supervisors()
+                }
+
+                self.assertEqual(
+                    providers[supervisor_id]["preferred_locations"],
+                    [library, park],
+                )
+
+                self.assertEqual(
+                    providers[-2]["preferred_locations"],
+                    [library],
+                )
+
+                for provider_id, provider in providers.items():
+                    if provider_id not in (supervisor_id, -2):
+                        self.assertEqual(
+                            provider["preferred_locations"], []
+                        )
+
+                county_providers = list_supervisors(
+                    state_code="CA",
+                    county="Alameda",
+                )
+
+                independent = next(
+                    provider for provider in county_providers
+                    if provider["supervisor_id"] == -2
+                )
+
+                self.assertEqual(
+                    independent["preferred_locations"],
+                    [library],
+                )
+
+            print("Public location retrieval: PASSED")
+            print("County-filtered location retrieval: PASSED")
+            print("Imported providers without locations: PASSED")
+
+            print("Preferred locations and duplicate prevention: PASSED")
             print("Repeated publication and stable IDs: PASSED")
             print("Registered data precedence: PASSED")
             print("Restricted contact protection: PASSED")
@@ -153,6 +244,12 @@ class TestDirectoryRebuild(unittest.TestCase):
                     WHERE supervisor_id = -2
                 """).fetchone()[0], 0)
 
+            with closing(sqlite3.connect(destination)) as db:
+                self.assertEqual(db.execute("""
+                    SELECT COUNT(*) FROM supervisor_locations
+                """).fetchone()[0], 0)
+
+            print("Hidden and deleted provider locations removed: PASSED")
             print("Hidden acquired listing: PASSED")
             print("Deleted independent listing: PASSED")
 
@@ -199,6 +296,32 @@ class TestDirectoryRebuild(unittest.TestCase):
                     [],
                 )
 
+            with closing(sqlite3.connect(destination)) as db:
+                self.assertEqual(db.execute("""
+                    SELECT COUNT(*) FROM supervisor_locations
+                    WHERE supervisor_id = ?
+                """, (supervisor_id,)).fetchone()[0], 2)
+
+            print("Preferred location restoration: PASSED")
+
+            with closing(connect(registration)) as db:
+                with db:
+                    save_locations(db, 1, [
+                        {**park, "location_fee": 25000}
+                    ])
+
+            rebuild()
+
+            with closing(sqlite3.connect(destination)) as db:
+                self.assertEqual(db.execute("""
+                    SELECT location_name, location_fee
+                    FROM supervisor_locations
+                    WHERE supervisor_id = ?
+                """, (supervisor_id,)).fetchall(), [
+                    ("Example Park", 25000),
+                ])
+
+            print("Preferred location editing and removal: PASSED")
             print("Hidden provider restoration: PASSED")
             print("Original provider ID preservation: PASSED")
             print("Cleared field preservation: PASSED")

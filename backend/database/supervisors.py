@@ -4,6 +4,7 @@ import sqlite3
 from pathlib import Path
 
 from backend.publication.schema import PUBLIC_COLUMNS
+from backend.database.locations import read_published_locations
 
 DATABASE = Path(__file__).resolve().parents[2] / "data" / "directory.db"
 
@@ -54,7 +55,16 @@ def list_supervisors(state_code=None, county=None):
         DATABASE.as_uri() + "?mode=ro", uri=True
     ) as connection:
         connection.row_factory = sqlite3.Row
-        return [
+        supervisors = [
             dict(row)
             for row in connection.execute(query, parameters)
         ]
+
+        locations = read_published_locations(connection)
+
+        for supervisor in supervisors:
+            supervisor["preferred_locations"] = locations.get(
+                supervisor["supervisor_id"], []
+            )
+
+        return supervisors

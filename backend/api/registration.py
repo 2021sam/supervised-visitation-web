@@ -63,7 +63,15 @@ def update_profile(
             detail="This registration has been deleted.",
         )
 
-    for value in values.values():
+    for field, value in values.items():
+        if field == "preferred_locations":
+            if not isinstance(value, list):
+                raise HTTPException(
+                    status_code=422,
+                    detail="Preferred locations must be a list.",
+                )
+            continue
+
         if value is not None and not isinstance(
             value, (str, int, float, bool)
         ):

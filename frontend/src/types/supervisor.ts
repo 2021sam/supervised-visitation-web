@@ -1,4 +1,7 @@
+import type { PreferredLocation } from './preferredLocation'
+
 export interface Supervisor {
+  preferred_locations?: PreferredLocation[]
   supervisor_id: number
   name: string
   phone: string
