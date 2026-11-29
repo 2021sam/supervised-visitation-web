@@ -1,5 +1,4 @@
 import type { Supervisor } from '../types/supervisor'
-import PublishedPreferredLocations from './PublishedPreferredLocations'
 
 interface Props {
   supervisor: Supervisor
@@ -46,13 +45,10 @@ export default function SupervisorDetails({ supervisor: s }: Props) {
     ? calendar
     : null
 
-  const locations = s.preferred_locations ?? []
-
   if (
     !fields.length &&
     !safeCalendar &&
-    !s.profile_photo &&
-    !locations.length
+    !s.profile_photo
   ) {
     return null
   }
@@ -92,10 +88,6 @@ export default function SupervisorDetails({ supervisor: s }: Props) {
             {value}
           </p>
         ))}
-
-        <PublishedPreferredLocations
-          locations={locations}
-        />
 
         {safeCalendar && (
           <p>
