@@ -222,80 +222,6 @@ export default function RegistrationForm() {
 
   return (
     <form className="registration-form" onSubmit={handleSave}>
-      {verification.loading ? (
-        <p>Loading professional verification...</p>
-      ) : (
-        <>
-          <ProfessionalVerification
-            value={verification.selection}
-            stateCode={stateCode}
-            onChange={verification.updateSelection}
-            disabled={
-              verification.saving ||
-              verification.submitting ||
-              !verification.editable ||
-              busy
-            }
-          />
-
-          {verification.application && (
-            <p>
-              Verification status:{' '}
-              {verification.application.status.replaceAll('_', ' ')}
-            </p>
-          )}
-
-          {verification.application &&
-            verification.application.state_code !== stateCode && (
-              <p role="alert">
-                Your verification state differs from your
-                selected registration state.
-              </p>
-            )}
-
-          {verification.editable && (
-            <button
-              type="button"
-              disabled={
-                verification.saving ||
-                verification.submitting ||
-                busy ||
-                !stateCode ||
-                !verification.selection.courtListed
-              }
-              onClick={() => verification.save(stateCode)}
-            >
-              {verification.saving
-                ? 'Saving verification...'
-                : 'Save Verification Selection'}
-            </button>
-          )}
-
-          {verification.message && (
-            <p role="status">{verification.message}</p>
-          )}
-
-          {verification.error && (
-            <p role="alert">{verification.error}</p>
-          )}
-        </>
-      )}
-
-      {!verification.loading &&
-        verification.selection.courtListed === 'no' &&
-        verification.application?.court_listed === 'no' &&
-        verification.application.state_code === 'CA' &&
-        stateCode === 'CA' && (
-          <CredentialDocuments
-            disabled={
-              !verification.editable ||
-              verification.saving ||
-              verification.submitting ||
-              busy
-            }
-          />
-        )}
-
       <h2>Provider registration</h2>
 
       <ProfilePhoto
@@ -520,67 +446,6 @@ export default function RegistrationForm() {
         {busy ? 'Saving...' : 'Save Profile'}
       </button>
 
-      {profileSaved &&
-        verification.application &&
-        verification.editable && (
-          <fieldset>
-            <legend>Submit for Professional Verification</legend>
-
-            <p>
-              Submit your application for professional review
-              once your profile and verification requirements
-              are complete.
-            </p>
-
-            {dirty && (
-              <p>Save your profile changes before submitting.</p>
-            )}
-
-            <button
-              type="button"
-              disabled={
-                busy ||
-                dirty ||
-                verification.loading ||
-                verification.saving ||
-                verification.submitting ||
-                verification.application.state_code !== stateCode ||
-                verification.application.court_listed !==
-                  verification.selection.courtListed ||
-                (verification.application.court_directory_url ?? '') !==
-                  verification.selection.courtDirectoryUrl.trim()
-              }
-              onClick={() => verification.submit(stateCode)}
-            >
-              {verification.submitting
-                ? 'Submitting application...'
-                : 'Submit for Professional Verification'}
-            </button>
-
-            <p>
-              Submission does not constitute approval
-              or authorization to publish your listing.
-            </p>
-          </fieldset>
-        )}
-
-      <VerificationDecision
-        application={verification.application}
-      />
-
-      {verification.application?.status === 'pending' && (
-        <fieldset>
-          <legend>Professional Verification</legend>
-          <p role="status">
-            Your application is pending professional review.
-          </p>
-          <p>
-            We will contact you if additional information
-            is required.
-          </p>
-        </fieldset>
-      )}
-
       {profileSaved && (
         <>
           {dirty && (
@@ -597,6 +462,145 @@ export default function RegistrationForm() {
 
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
+
+      <details>
+        <summary>Professional Verification</summary>
+
+        {verification.loading ? (
+          <p>Loading professional verification...</p>
+        ) : (
+          <>
+            <ProfessionalVerification
+              value={verification.selection}
+              stateCode={stateCode}
+              onChange={verification.updateSelection}
+              disabled={
+                verification.saving ||
+                verification.submitting ||
+                !verification.editable ||
+                busy
+              }
+            />
+
+            {verification.application && (
+              <p>
+                Verification status:{' '}
+                {verification.application.status.replaceAll('_', ' ')}
+              </p>
+            )}
+
+            {verification.application &&
+              verification.application.state_code !== stateCode && (
+                <p role="alert">
+                  Your verification state differs from your
+                  selected registration state.
+                </p>
+              )}
+
+            {verification.editable && (
+              <button
+                type="button"
+                disabled={
+                  verification.saving ||
+                  verification.submitting ||
+                  busy ||
+                  !stateCode ||
+                  !verification.selection.courtListed
+                }
+                onClick={() => verification.save(stateCode)}
+              >
+                {verification.saving
+                  ? 'Saving verification...'
+                  : 'Save Verification Selection'}
+              </button>
+            )}
+
+            {verification.message && (
+              <p role="status">{verification.message}</p>
+            )}
+
+            {verification.error && (
+              <p role="alert">{verification.error}</p>
+            )}
+          </>
+        )}
+
+        {!verification.loading &&
+          verification.selection.courtListed === 'no' &&
+          verification.application?.court_listed === 'no' &&
+          verification.application.state_code === 'CA' &&
+          stateCode === 'CA' && (
+            <CredentialDocuments
+              disabled={
+                !verification.editable ||
+                verification.saving ||
+                verification.submitting ||
+                busy
+              }
+            />
+          )}
+
+        {profileSaved &&
+          verification.application &&
+          verification.editable && (
+            <fieldset>
+              <legend>Submit for Professional Verification</legend>
+
+              <p>
+                Submit your application for professional review
+                once your profile and verification requirements
+                are complete.
+              </p>
+
+              {dirty && (
+                <p>Save your profile changes before submitting.</p>
+              )}
+
+              <button
+                type="button"
+                disabled={
+                  busy ||
+                  dirty ||
+                  verification.loading ||
+                  verification.saving ||
+                  verification.submitting ||
+                  verification.application.state_code !== stateCode ||
+                  verification.application.court_listed !==
+                    verification.selection.courtListed ||
+                  (verification.application.court_directory_url ?? '') !==
+                    verification.selection.courtDirectoryUrl.trim()
+                }
+                onClick={() => verification.submit(stateCode)}
+              >
+                {verification.submitting
+                  ? 'Submitting application...'
+                  : 'Submit for Professional Verification'}
+              </button>
+
+              <p>
+                Submission does not constitute approval
+                or authorization to publish your listing.
+              </p>
+            </fieldset>
+          )}
+
+        <VerificationDecision
+          application={verification.application}
+        />
+
+        {verification.application?.status === 'pending' && (
+          <fieldset>
+            <legend>Professional Verification</legend>
+            <p role="status">
+              Your application is pending professional review.
+            </p>
+            <p>
+              We will contact you if additional information
+              is required.
+            </p>
+          </fieldset>
+        )}
+      </details>
     </form>
   )
 }
