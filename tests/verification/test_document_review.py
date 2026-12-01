@@ -250,16 +250,12 @@ class DocumentReviewTests(unittest.TestCase):
 
         self.assertEqual(self.events(), [])
 
-    def test_only_pending_applications_reviewable(self):
-        statuses = (
+    def test_nonreviewable_applications(self):
+        for status in (
             "draft",
-            "approved",
             "additional_information_required",
             "rejected",
-            "revoked",
-        )
-
-        for status in statuses:
+        ):
             with self.subTest(status=status):
                 self.set_status(status)
 
@@ -268,6 +264,48 @@ class DocumentReviewTests(unittest.TestCase):
 
         self.assertEqual(self.document()["status"], "pending")
         self.assertEqual(self.events(), [])
+
+    def test_reject_after_approval(self):
+        self.review()
+        self.set_status("approved")
+
+        with closing(connect(self.path)) as db, db:
+            db.execute("""
+                UPDATE registrations
+                SET status = 'active'
+                WHERE account_email = ?
+            """, (self.email,))
+
+        self.review(
+            decision="rejected",
+            notes="Credential no longer valid.",
+        )
+
+        self.assertEqual(self.document()["status"], "rejected")
+        self.assertEqual(self.application_status(), "revoked")
+
+        with closing(connect(self.path)) as db:
+            status = db.execute("""
+                SELECT status FROM registrations
+                WHERE account_email = ?
+            """, (self.email,)).fetchone()[0]
+
+        self.assertEqual(status, "hidden")
+
+        self.assertEqual(
+            [event["action"] for event in self.events()],
+            [
+                "document_accepted",
+                "document_rejected",
+                "approval_revoked",
+            ],
+        )
+
+        self.review(decision="accepted")
+
+        self.assertEqual(self.document()["status"], "accepted")
+        self.assertEqual(self.application_status(), "revoked")
+        self.assertEqual(len(self.events()), 4)
 
     def test_deleted_profile_rejected(self):
         with closing(connect(self.path)) as db, db:

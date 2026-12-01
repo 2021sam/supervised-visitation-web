@@ -82,6 +82,8 @@ class PublicAPIIsolationTests(unittest.TestCase):
         patches = {
             "backend.database.supervisors.DATABASE":
                 self.directory,
+            "backend.database.supervisors.REGISTRATION_DATABASE":
+                self.registration,
             "backend.api.registration.get_session_email":
                 partial(
                     get_session_email,
@@ -151,6 +153,10 @@ class PublicAPIIsolationTests(unittest.TestCase):
         return -registration_id
 
     def search(self, parameters=None):
+        with patch(ELIGIBILITY, return_value=None):
+            return self.search_with_current_eligibility(parameters)
+
+    def search_with_current_eligibility(self, parameters=None):
         response = self.client.get(
             "/api/supervisors",
             params=parameters or {},
@@ -448,6 +454,15 @@ class PublicAPIIsolationTests(unittest.TestCase):
         self.seed_eligible_listing()
 
         self.assertEqual(self.search()["count"], 1)
+
+        # Existing public rows must not bypass current eligibility.
+        for parameters in SEARCHES:
+            with self.subTest(parameters=parameters):
+                self.assertEqual(
+                    self.search_with_current_eligibility(parameters)["count"],
+                    0,
+                )
+
         self.assertEqual(self.rebuild(), 0)
 
         for parameters in SEARCHES:

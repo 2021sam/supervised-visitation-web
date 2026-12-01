@@ -1,3 +1,4 @@
+import VerificationDecision from './VerificationDecision'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
@@ -562,6 +563,10 @@ export default function RegistrationForm() {
             </p>
           </fieldset>
         )}
+
+      <VerificationDecision
+        application={verification.application}
+      />
 
       {verification.application?.status === 'pending' && (
         <fieldset>

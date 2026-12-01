@@ -64,9 +64,11 @@ def review_document(
             expected_submission_revision,
         )
 
-        if application["status"] != "pending":
+        if application["status"] not in (
+            "pending", "approved", "revoked"
+        ):
             raise ValueError(
-                "Only pending applications can receive credential decisions."
+                "Application is not available for credential review."
             )
 
         if application["profile_status"] in (None, "deleted"):
@@ -129,6 +131,46 @@ def review_document(
             verification_id,
             document_id,
         ))
+
+        if (
+            application["status"] == "approved"
+            and decision == "rejected"
+        ):
+            record_review_event(
+                db,
+                verification_id,
+                "approval_revoked",
+                "approved",
+                "revoked",
+                reviewed_by,
+                notes,
+            )
+
+            db.execute("""
+                UPDATE provider_verifications
+                SET status = 'revoked',
+                    reviewed_by = ?,
+                    review_notes = ?,
+                    reviewed_at = CURRENT_TIMESTAMP,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE verification_id = ?
+            """, (
+                reviewed_by.strip(),
+                notes,
+                verification_id,
+            ))
+
+            db.execute("""
+                UPDATE registrations
+                SET status = 'hidden',
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE account_email = (
+                    SELECT account_email
+                    FROM provider_verifications
+                    WHERE verification_id = ?
+                )
+                AND status = 'active'
+            """, (verification_id,))
 
         result = db.execute("""
             SELECT

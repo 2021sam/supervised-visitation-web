@@ -5,6 +5,8 @@ from contextlib import closing
 from pathlib import Path
 
 from backend.publication.schema import PUBLIC_COLUMNS
+from backend.publication.registrations import read_registrations
+from backend.registration.database import DATABASE_PATH as REGISTRATION_DATABASE
 from backend.database.locations import read_published_locations
 
 DATABASE = Path(__file__).resolve().parents[2] / "data" / "directory.db"
@@ -59,6 +61,16 @@ def list_supervisors(state_code=None, county=None):
         supervisors = [
             dict(row)
             for row in connection.execute(query, parameters)
+        ]
+
+        eligible_ids = {
+            -registration["registration_id"]
+            for registration in read_registrations(REGISTRATION_DATABASE)
+        }
+
+        supervisors = [
+            supervisor for supervisor in supervisors
+            if supervisor["supervisor_id"] in eligible_ids
         ]
 
         locations = read_published_locations(connection)

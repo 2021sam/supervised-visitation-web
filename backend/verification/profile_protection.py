@@ -14,6 +14,7 @@ PROTECTED_FIELDS = (
 PROTECTED_STATUSES = {
     "pending",
     "approved",
+    "revoked",
     "additional_information_required",
 }
 

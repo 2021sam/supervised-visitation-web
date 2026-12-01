@@ -343,7 +343,7 @@ class ApprovalEligibilityTests(unittest.TestCase):
     def test_nonpending_application(self):
         for status in (
             "draft", "approved", "rejected",
-            "revoked", "additional_information_required",
+            "additional_information_required",
         ):
             with self.subTest(status=status):
                 self.execute("""

@@ -398,7 +398,6 @@ CREATE TABLE IF NOT EXISTS verification_approvals (
         REFERENCES verification_review_events(event_id)
         ON DELETE RESTRICT,
 
-    UNIQUE (verification_id, submission_revision),
 
     CHECK (
         (

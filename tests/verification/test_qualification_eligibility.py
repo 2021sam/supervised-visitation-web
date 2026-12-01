@@ -151,7 +151,7 @@ class QualificationEligibilityTests(unittest.TestCase):
 
         expected = self.ready("credential_review")
 
-        self.assertEqual(len(expected), 5)
+        self.assertEqual(set(expected), {"professional_eligibility"})
         self.assertEqual(
             self.validate("credential_review"),
             expected,
@@ -176,7 +176,10 @@ class QualificationEligibilityTests(unittest.TestCase):
             "agency",
         )
 
-        self.assertEqual(len(expected), 6)
+        self.assertEqual(
+            set(expected),
+            {"professional_eligibility", "agency_authorization"},
+        )
         self.assertEqual(
             self.validate("credential_review"),
             expected,
@@ -209,15 +212,15 @@ class QualificationEligibilityTests(unittest.TestCase):
 
                 self.record(kind)
 
-    def test_manual_declaration_required(self):
+    def test_manual_declaration_needs_no_duplicate_check(self):
         self.make_manual()
-        self.ready()
+        expected = self.ready("credential_review")
 
-        with self.assertRaisesRegex(
-            ValueError,
-            "qualifications declaration",
-        ):
-            self.validate("credential_review")
+        self.assertNotIn("qualifications_declaration", expected)
+        self.assertEqual(
+            self.validate("credential_review"),
+            expected,
+        )
 
     def test_agency_authorization_required(self):
         self.ready()
@@ -366,7 +369,6 @@ class QualificationEligibilityTests(unittest.TestCase):
             "draft",
             "approved",
             "rejected",
-            "revoked",
             "additional_information_required",
         ):
             with self.subTest(status=status):
@@ -623,18 +625,18 @@ class QualificationEligibilityTests(unittest.TestCase):
         ):
             self.validate()
 
-    def test_manual_declaration_revision_required(self):
+    def test_manual_eligibility_revision_required(self):
         self.make_manual()
         self.ready("credential_review")
 
         self.execute("""
             UPDATE verification_qualification_checks
             SET submission_revision = 0
-            WHERE qualification_type = 'qualifications_declaration'
+            WHERE qualification_type = 'professional_eligibility'
         """)
 
         with self.assertRaisesRegex(
-            ValueError, "qualifications declaration"
+            ValueError, "professional eligibility"
         ):
             self.validate("credential_review")
 

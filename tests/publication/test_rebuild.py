@@ -364,9 +364,16 @@ class TestDirectoryRebuild(unittest.TestCase):
         registration_id = self.seed_registration()
         self.eligible_rebuild()
 
-        with patch(
-            "backend.database.supervisors.DATABASE",
-            self.destination,
+        with (
+            patch(
+                "backend.database.supervisors.DATABASE",
+                self.destination,
+            ),
+            patch(
+                "backend.database.supervisors.REGISTRATION_DATABASE",
+                self.registration,
+            ),
+            patch(ELIGIBILITY, return_value=None),
         ):
             providers = list_supervisors()
 
@@ -386,9 +393,16 @@ class TestDirectoryRebuild(unittest.TestCase):
         registration_id = self.seed_registration()
         self.eligible_rebuild()
 
-        with patch(
-            "backend.database.supervisors.DATABASE",
-            self.destination,
+        with (
+            patch(
+                "backend.database.supervisors.DATABASE",
+                self.destination,
+            ),
+            patch(
+                "backend.database.supervisors.REGISTRATION_DATABASE",
+                self.registration,
+            ),
+            patch(ELIGIBILITY, return_value=None),
         ):
             providers = list_supervisors(
                 state_code="CA",

@@ -32,3 +32,54 @@ def migrate_submission_revisions(db):
                     INTEGER NOT NULL DEFAULT 0
                     CHECK (submission_revision >= 0)
             """)
+
+
+def migrate_approval_history(db):
+    """Allow repeated approvals while preserving historical snapshots."""
+
+    table = db.execute("""
+        SELECT sql FROM sqlite_master
+        WHERE type = 'table'
+          AND name = 'verification_approvals'
+    """).fetchone()
+
+    if table is None:
+        raise RuntimeError("Approval table not initialized.")
+
+    old_constraint = "UNIQUE (verification_id, submission_revision),"
+
+    if old_constraint not in table[0]:
+        return
+
+    columns = ", ".join(
+        row[1]
+        for row in db.execute(
+            "PRAGMA table_info(verification_approvals)"
+        )
+    )
+
+    new_schema = table[0].replace(
+        old_constraint, ""
+    ).replace(
+        "verification_approvals",
+        "verification_approvals_new",
+        1,
+    )
+
+    db.execute(new_schema)
+
+    db.execute(f"""
+        INSERT INTO verification_approvals_new ({columns})
+        SELECT {columns}
+        FROM verification_approvals
+    """)
+
+    db.execute("DROP TABLE verification_approvals")
+
+    db.execute("""
+        ALTER TABLE verification_approvals_new
+        RENAME TO verification_approvals
+    """)
+
+    if db.execute("PRAGMA foreign_key_check").fetchone():
+        raise RuntimeError("Approval migration integrity check failed.")

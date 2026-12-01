@@ -1,0 +1,87 @@
+.admin-verification-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 640px;
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid #555;
+  border-radius: 6px;
+}
+
+.admin-verification-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-verification-form input,
+.admin-verification-form select,
+.admin-verification-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 9px;
+  font: inherit;
+}
+
+.admin-verification-form textarea {
+  min-height: 80px;
+}
+
+.admin-qualification {
+  padding: 12px 0;
+  border-bottom: 1px solid #555;
+}
+
+.admin-qualification:last-child {
+  border-bottom: none;
+}
+
+.admin-qualification-heading {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 120px auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-qualification-name {
+  text-transform: capitalize;
+}
+
+@media (max-width: 600px) {
+  .admin-qualification-heading {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-decision-checklist {
+  margin-bottom: 16px;
+}
+
+.admin-application-review button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.admin-court-candidates {
+  margin-top: 16px;
+}
+
+.admin-court-candidate {
+  padding: 16px;
+  margin: 12px 0;
+  border: 1px solid #555;
+  border-radius: 6px;
+}
+
+.admin-verification-form .admin-court-confirmation {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.admin-court-confirmation input[type="checkbox"] {
+  width: auto;
+  flex-shrink: 0;
+}

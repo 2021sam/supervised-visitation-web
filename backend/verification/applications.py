@@ -65,7 +65,15 @@ def get_application(email, database_path=DATABASE_PATH):
                 status,
                 submitted_at,
                 approved_at,
-                expires_at
+                expires_at,
+                CASE
+                    WHEN status IN (
+                        'additional_information_required',
+                        'rejected'
+                    )
+                    THEN review_notes
+                    ELSE NULL
+                END AS decision_message
             FROM provider_verifications
             WHERE account_email = ?
         """, (email,)).fetchone()

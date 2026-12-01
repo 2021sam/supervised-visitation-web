@@ -59,7 +59,12 @@ def required_qualifications(
     result = list(requirements)
 
     if verification_method == "credential_review":
-        result.append("qualifications_declaration")
+        documents = required_documents(state_code) or ()
+        result = [
+            qualification
+            for qualification in result
+            if qualification not in documents
+        ]
 
     if provider_type == "agency":
         result.append("agency_authorization")

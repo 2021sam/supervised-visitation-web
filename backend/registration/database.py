@@ -3,6 +3,7 @@ from pathlib import Path
 
 from backend.verification.migrations import (
     migrate_submission_revisions,
+    migrate_approval_history,
 )
 
 
@@ -36,7 +37,46 @@ def initialize(database_path=DATABASE_PATH):
             VERIFICATION_SCHEMA_PATH.read_text(encoding="utf-8")
         )
         connection.execute("BEGIN IMMEDIATE")
+        columns = {
+            row[1] for row in connection.execute(
+                "PRAGMA table_info(provider_agreement_acceptances)"
+            )
+        }
+
+        if "agreement_text" not in columns:
+            connection.execute(
+                "ALTER TABLE provider_agreement_acceptances "
+                "ADD COLUMN agreement_text TEXT"
+            )
+
+        if "publication_consent" not in columns:
+            connection.execute(
+                "ALTER TABLE provider_agreement_acceptances "
+                "ADD COLUMN publication_consent INTEGER NOT NULL "
+                "DEFAULT 0 CHECK (publication_consent IN (0, 1))"
+            )
+
+        columns = {
+            row[1] for row in connection.execute(
+                "PRAGMA table_info(provider_agreement_acceptances)"
+            )
+        }
+
+        if "agreement_text" not in columns:
+            connection.execute(
+                "ALTER TABLE provider_agreement_acceptances "
+                "ADD COLUMN agreement_text TEXT"
+            )
+
+        if "publication_consent" not in columns:
+            connection.execute(
+                "ALTER TABLE provider_agreement_acceptances "
+                "ADD COLUMN publication_consent INTEGER NOT NULL "
+                "DEFAULT 0 CHECK (publication_consent IN (0, 1))"
+            )
+
         migrate_submission_revisions(connection)
+        migrate_approval_history(connection)
         connection.commit()
     finally:
         connection.close()

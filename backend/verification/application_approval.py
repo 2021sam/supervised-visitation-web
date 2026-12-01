@@ -59,7 +59,7 @@ def approve_application(
                 "Verification application not found."
             )
 
-        if application["status"] != "pending":
+        if application["status"] not in ("pending", "revoked"):
             raise ValueError(
                 "Application must be pending review."
             )
@@ -108,7 +108,7 @@ def approve_application(
             db,
             verification_id,
             "application_approved",
-            "pending",
+            application["status"],
             "approved",
             reviewed_by,
             notes,
@@ -159,7 +159,7 @@ def approve_application(
                 updated_at = ?
             WHERE verification_id = ?
               AND submission_revision = ?
-              AND status = 'pending'
+              AND status IN ('pending', 'revoked')
         """, (
             verification_method,
             eligibility["verified_source_url"],

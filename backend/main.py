@@ -7,6 +7,13 @@ from backend.registration.database import (
     initialize as initialize_registration_database,
 )
 from backend.api.auth import router as auth_router
+from backend.auth.database import initialize as initialize_auth_database
+from backend.api.administration import router as administration_router
+from backend.api.administrator_documents import router as administrator_documents_router
+from backend.api.administrator_verification import router as administrator_verification_router
+from backend.api.administrator_decisions import router as administrator_decisions_router
+from backend.api.administrator_court import router as administrator_court_router
+from backend.api.administrator_signin import router as administrator_signin_router
 from backend.api.registration import router as registration_router
 from backend.api.verification import router as verification_router
 from backend.api.verification_documents import router as verification_documents_router
@@ -17,6 +24,7 @@ from backend.api.supervisors import router as supervisors_router
 @asynccontextmanager
 async def lifespan(_app):
     initialize_registration_database()
+    initialize_auth_database()
     yield
 
 
@@ -28,6 +36,12 @@ app = FastAPI(
 
 app.include_router(supervisors_router)
 app.include_router(auth_router)
+app.include_router(administration_router)
+app.include_router(administrator_documents_router)
+app.include_router(administrator_verification_router)
+app.include_router(administrator_decisions_router)
+app.include_router(administrator_court_router)
+app.include_router(administrator_signin_router)
 app.include_router(registration_router)
 app.include_router(verification_router)
 app.include_router(verification_documents_router)

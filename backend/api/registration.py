@@ -222,3 +222,38 @@ def profile_action(
         "account_email": email,
         "profile": profile,
     }
+
+
+@router.get("/profile/agreement")
+def read_agreement(request: Request, response: Response):
+    from backend.registration.agreements import get_agreement
+
+    response.headers["Cache-Control"] = "no-store"
+    email = require_verified_email(request)
+
+    try:
+        return get_agreement(email)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422, detail=str(exc)
+        ) from exc
+
+
+@router.post("/profile/agreement")
+def save_agreement(
+    values: dict,
+    request: Request,
+    response: Response,
+):
+    from backend.registration.agreements import accept_agreement
+
+    response.headers["Cache-Control"] = "no-store"
+    require_same_origin(request)
+    email = require_verified_email(request)
+
+    try:
+        return accept_agreement(email, values)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422, detail=str(exc)
+        ) from exc

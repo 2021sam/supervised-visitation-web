@@ -397,3 +397,19 @@ CREATE TABLE IF NOT EXISTS registration_locations (
 
 CREATE INDEX IF NOT EXISTS idx_registration_locations_provider
     ON registration_locations(registration_id);
+
+CREATE TABLE IF NOT EXISTS provider_agreement_acceptances (
+    registration_id INTEGER NOT NULL
+        REFERENCES registrations(registration_id),
+    agreement_version TEXT NOT NULL,
+    agreement_sha256 TEXT NOT NULL,
+    agreement_text TEXT,
+    publication_consent INTEGER NOT NULL DEFAULT 0
+        CHECK (publication_consent IN (0, 1)),
+    accepted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (
+        registration_id,
+        agreement_version,
+        agreement_sha256
+    )
+);

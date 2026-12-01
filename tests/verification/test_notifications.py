@@ -15,7 +15,10 @@ class VerificationNotificationTests(unittest.TestCase):
     def setUp(self):
         environment = patch.dict(
             os.environ,
-            {"SVD_ADMIN_EMAIL": "admin@example.invalid"},
+            {
+                "SVD_ADMIN_EMAIL": "admin@example.invalid",
+                "AUTH_BASE_URL": "https://supervisedvisitproviders.com",
+            },
         )
         environment.start()
         self.addCleanup(environment.stop)
@@ -25,6 +28,14 @@ class VerificationNotificationTests(unittest.TestCase):
         )
         self.sender = sender.start()
         self.addCleanup(sender.stop)
+
+        issuer = patch(
+            "backend.verification.notifications.issue_review_token",
+            return_value="A" * 43,
+        )
+        self.issuer = issuer.start()
+        self.addCleanup(issuer.stop)
+
 
     def test_successful_notification(self):
         result = notify_admin_of_submission(1, "CA", "no")
@@ -152,6 +163,55 @@ class VerificationNotificationTests(unittest.TestCase):
             "confidential-smtp-password",
             " ".join(logs.output),
         )
+
+
+    def test_secure_review_link(self):
+        self.assertTrue(
+            notify_admin_of_submission(7, "CA", "no")
+        )
+
+        self.issuer.assert_called_once_with(
+            "admin@example.invalid", 7
+        )
+
+        body = self.sender.call_args.args[2]
+
+        self.assertIn(
+            "https://supervisedvisitproviders.com/admin#token="
+            + "A" * 43,
+            body,
+        )
+        self.assertIn("24 hours", body)
+        self.assertIn("only be used once", body)
+        self.assertNotIn("Terminal command", body)
+
+    def test_untrusted_origin_rejected(self):
+        with patch.dict(os.environ, {
+            "AUTH_BASE_URL": "https://example.invalid"
+        }):
+            with self.assertLogs(
+                "backend.verification.notifications",
+                level="ERROR",
+            ):
+                result = notify_admin_of_submission(1, "CA", "no")
+
+        self.assertFalse(result)
+        self.issuer.assert_not_called()
+        self.sender.assert_not_called()
+
+    def test_token_issuance_failure(self):
+        self.issuer.side_effect = ValueError(
+            "Administrator access required."
+        )
+
+        with self.assertLogs(
+            "backend.verification.notifications",
+            level="ERROR",
+        ):
+            result = notify_admin_of_submission(1, "CA", "no")
+
+        self.assertFalse(result)
+        self.sender.assert_not_called()
 
 
 if __name__ == "__main__":

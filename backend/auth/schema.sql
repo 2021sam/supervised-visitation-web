@@ -41,3 +41,18 @@ CREATE INDEX IF NOT EXISTS idx_verification_ip
 
 CREATE INDEX IF NOT EXISTS idx_verification_created
     ON verification_tokens(created_at);
+
+
+CREATE TABLE IF NOT EXISTS administrator_review_tokens (
+    token_hash TEXT PRIMARY KEY NOT NULL,
+    email TEXT NOT NULL COLLATE NOCASE,
+    verification_id INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    consumed_at INTEGER,
+
+    CHECK (length(token_hash) = 64),
+    CHECK (verification_id > 0),
+    CHECK (expires_at > created_at),
+    CHECK (consumed_at IS NULL OR consumed_at >= created_at)
+);

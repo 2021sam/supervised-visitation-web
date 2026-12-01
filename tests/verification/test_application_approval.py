@@ -484,6 +484,144 @@ class ApplicationApprovalTests(unittest.TestCase):
 
         self.assertEqual(result["submission_revision"], 2)
 
+    def test_reapproval_after_document_rejection(self):
+        self.ready("credential_review")
+        first = self.approve()
+        original = self.approvals()[0]
+
+        document = self.documents()[0]
+
+        def review(decision):
+            return review_document(
+                self.vid,
+                document["document_id"],
+                document["sha256"],
+                decision,
+                "administrator",
+                expected_submission_revision=self.revision,
+                notes="Credential reviewed again.",
+                database_path=self.path,
+            )
+
+        self.execute("""
+            UPDATE registrations SET status = 'active'
+        """)
+
+        review("rejected")
+
+        self.assertEqual(
+            self.application()["status"], "revoked"
+        )
+
+        with self.assertRaises(ValueError):
+            self.approve()
+
+        self.assertEqual(len(self.approvals()), 1)
+
+        review("accepted")
+
+        self.assertEqual(
+            self.application()["status"], "revoked"
+        )
+
+        second = self.approve()
+
+        self.assertEqual(second["status"], "approved")
+        self.assertNotEqual(
+            first["approval_id"], second["approval_id"]
+        )
+
+        approvals = self.approvals()
+
+        self.assertEqual(len(approvals), 2)
+        self.assertIn(original, approvals)
+
+        self.assertEqual(
+            second["submission_revision"],
+            first["submission_revision"],
+        )
+
+        events = self.approval_events()
+
+        self.assertEqual(len(events), 2)
+        self.assertEqual(
+            events[-1]["previous_status"], "revoked"
+        )
+
+        profile = self.rows("""
+            SELECT status FROM registrations
+        """)[0]
+
+        self.assertEqual(profile["status"], "hidden")
+
+    def test_approval_history_migration(self):
+        self.ready()
+        self.approve()
+
+        original = self.approvals()
+
+        with closing(connect(self.path)) as db, db:
+            schema = db.execute("""
+                SELECT sql FROM sqlite_master
+                WHERE name = 'verification_approvals'
+            """).fetchone()[0]
+
+            marker = "    CHECK (" + chr(10) + "        ("
+
+            self.assertIn(marker, schema)
+
+            old_schema = schema.replace(
+                marker,
+                "    UNIQUE (verification_id, submission_revision),"
+                + chr(10) + marker,
+                1,
+            )
+
+            self.assertNotEqual(schema, old_schema)
+
+            db.execute("BEGIN IMMEDIATE")
+
+            db.execute("""
+                ALTER TABLE verification_approvals
+                RENAME TO approval_backup
+            """)
+
+            db.execute(old_schema)
+
+            db.execute("""
+                INSERT INTO verification_approvals
+                SELECT * FROM approval_backup
+            """)
+
+            db.execute("DROP TABLE approval_backup")
+
+        initialize(self.path)
+        initialize(self.path)
+
+        self.assertEqual(self.approvals(), original)
+
+        with closing(connect(self.path)) as db:
+            migrated_schema = db.execute("""
+                SELECT sql FROM sqlite_master
+                WHERE name = 'verification_approvals'
+            """).fetchone()[0]
+
+            self.assertNotIn(
+                "UNIQUE (verification_id, submission_revision)",
+                migrated_schema,
+            )
+
+
+        with closing(connect(self.path)) as db:
+            self.assertEqual(
+                db.execute("PRAGMA integrity_check").fetchone()[0],
+                "ok",
+            )
+            self.assertEqual(
+                db.execute("PRAGMA foreign_key_check").fetchall(),
+                [],
+            )
+
     def test_duplicate_approval(self):
         self.ready()
         self.approve()

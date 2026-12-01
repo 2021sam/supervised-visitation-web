@@ -6,6 +6,7 @@ from pathlib import Path
 from backend.registration.database import DATABASE_PATH, connect
 from backend.verification.migrations import (
     migrate_submission_revisions,
+    migrate_approval_history,
 )
 
 
@@ -20,5 +21,6 @@ def initialize(database_path=DATABASE_PATH):
 
         db.execute("BEGIN IMMEDIATE")
         migrate_submission_revisions(db)
+        migrate_approval_history(db)
 
     return database_path

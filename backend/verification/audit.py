@@ -84,7 +84,13 @@ def record_review_event(
     elif action in APPLICATION_TRANSITIONS:
         expected = APPLICATION_TRANSITIONS[action]
 
-        if (previous_status, new_status) != expected:
+        reapproval = (
+            action == "application_approved"
+            and previous_status == "revoked"
+            and new_status == "approved"
+        )
+
+        if (previous_status, new_status) != expected and not reapproval:
             raise ValueError("Invalid application review transition.")
 
         if document_type is not None or document_sha256 is not None:

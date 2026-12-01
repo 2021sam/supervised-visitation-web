@@ -16,7 +16,7 @@ def validate_qualification_eligibility(
     if not db.in_transaction:
         raise ValueError("An active database transaction is required.")
 
-    if application["status"] != "pending":
+    if application["status"] not in ("pending", "revoked"):
         raise ValueError("Application must be pending review.")
 
     if profile["status"] == "deleted":

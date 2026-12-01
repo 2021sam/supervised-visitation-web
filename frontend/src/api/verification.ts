@@ -20,6 +20,7 @@ export interface VerificationApplication
   submitted_at: string | null
   approved_at: string | null
   expires_at: string | null
+  decision_message?: string | null
 }
 
 export interface VerificationResponse {

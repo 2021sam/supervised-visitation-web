@@ -83,9 +83,11 @@ def validate_professional_approval(db, profile):
           AND a.verification_method = ?
           AND e.verification_id = a.verification_id
           AND e.action = 'application_approved'
-          AND e.previous_status = 'pending'
+          AND e.previous_status IN ('pending', 'revoked')
           AND e.new_status = 'approved'
           AND e.created_at = ?
+        ORDER BY a.approval_id DESC
+        LIMIT 1
     """, (
         application["verification_id"],
         application["submission_revision"],
@@ -109,11 +111,14 @@ def validate_professional_approval(db, profile):
 
 
 def validate_publication_eligibility(db, profile):
-    """Fail closed until agreements and consent are implemented."""
+    """Require professional approval and a saved agreement acceptance."""
 
     validate_professional_approval(db, profile)
 
-    raise PublicationEligibilityError(
-        "Required provider agreements and publication consent "
-        "have not been established."
-    )
+    from backend.registration.agreements import has_accepted_agreement
+
+    if not has_accepted_agreement(db, profile["registration_id"]):
+        raise PublicationEligibilityError(
+            "Required provider agreements and publication consent "
+            "have not been established."
+        )

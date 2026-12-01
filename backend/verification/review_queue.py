@@ -2,6 +2,8 @@
 
 from contextlib import closing
 
+from backend.registration.agreements import agreement_history
+
 from backend.registration.database import DATABASE_PATH, connect
 
 
@@ -157,6 +159,10 @@ def get_review_details(
         return {
             "application": dict(application),
             "profile": dict(profile) if profile else None,
+            "agreements": (
+                agreement_history(db, profile["registration_id"])
+                if profile else []
+            ),
             "documents": [dict(row) for row in documents],
             "court_evidence": [
                 dict(row) for row in court_evidence

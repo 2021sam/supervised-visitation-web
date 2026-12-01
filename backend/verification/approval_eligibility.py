@@ -171,7 +171,7 @@ def validate_approval_eligibility(
             "An active database transaction is required."
         )
 
-    if application["status"] != "pending":
+    if application["status"] not in ("pending", "revoked"):
         raise ValueError(
             "Application must be pending review."
         )
