@@ -109,3 +109,46 @@
     columns: 1;
   }
 }
+
+/* Unanswered profile fields */
+.registration-form label.unanswered > input,
+.registration-form label.unanswered > select,
+.registration-form label.unanswered > textarea,
+.registration-form details.unanswered-counties {
+  border: 2px solid #d97706;
+}
+
+/* Profile save states */
+.registration-form button.profile-save {
+  display: block;
+  width: 100%;
+  padding: 0.85rem 1rem;
+  margin: 1rem 0;
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.registration-form button.profile-save.unsaved {
+  background: #2563eb;
+}
+
+.registration-form button.profile-save.saving {
+  background: #b45309;
+}
+
+.registration-form button.profile-save.saved {
+  background: #15803d;
+}
+
+.registration-form button.profile-save.failed {
+  background: #b91c1c;
+}
+
+.registration-form button.profile-save:disabled {
+  opacity: 1;
+  cursor: default;
+}

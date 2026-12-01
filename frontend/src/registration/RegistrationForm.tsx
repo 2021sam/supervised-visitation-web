@@ -22,6 +22,7 @@ import PublicationActions from './PublicationActions'
 import ProfessionalVerification from './ProfessionalVerification'
 import CredentialDocuments from './CredentialDocuments'
 import { useVerification } from './useVerification'
+import { isUnanswered, profileSnapshot } from './profileSnapshot'
 import './RegistrationForm.css'
 
 export default function RegistrationForm() {
@@ -33,7 +34,12 @@ export default function RegistrationForm() {
   const [photo, setPhoto] = useState<string | null>(null)
   const [profileSaved, setProfileSaved] = useState(false)
   const [profileStatus, setProfileStatus] = useState('hidden')
-  const [dirty, setDirty] = useState(false)
+  const [savedSnapshot, setSavedSnapshot] = useState('')
+  const [saveFailed, setSaveFailed] = useState(false)
+
+  const currentSnapshot = profileSnapshot(values, locations)
+  const dirty = currentSnapshot !== savedSnapshot
+  const canSave = !profileSaved || dirty || saveFailed
   const [accountEmail, setAccountEmail] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -93,6 +99,10 @@ export default function RegistrationForm() {
 
         setValues(initial)
         setLocations(data.profile?.preferred_locations ?? [])
+        setSavedSnapshot(profileSnapshot(
+          initial,
+          data.profile?.preferred_locations ?? [],
+        ))
         setPhoto(
           typeof data.profile?.profile_photo === 'string'
             ? data.profile.profile_photo
@@ -136,7 +146,6 @@ export default function RegistrationForm() {
   ].map((name) => name.trim()).filter(Boolean))]
 
   function update(field: string, value: ProfileValue) {
-    setDirty(true)
     setValues((previous) => ({
       ...previous,
       [field]: value,
@@ -147,7 +156,10 @@ export default function RegistrationForm() {
   async function handleSave(event: FormEvent) {
     event.preventDefault()
 
+    if (!canSave || busy || verification.submitting) return
+
     if (!selectedCounties.length) {
+      setSaveFailed(true)
       setError('Please select at least one county.')
       return
     }
@@ -176,7 +188,8 @@ export default function RegistrationForm() {
       })
       setProfileSaved(true)
       setProfileStatus(String(result.profile?.status ?? 'hidden'))
-      setDirty(false)
+      setSavedSnapshot(currentSnapshot)
+      setSaveFailed(result.publication_success === false)
       setMessage('Your profile has been saved.')
 
       if (result.publication_success === false) {
@@ -185,6 +198,7 @@ export default function RegistrationForm() {
         )
       }
     } catch (err) {
+      setSaveFailed(true)
       setError((err as Error).message)
     } finally {
       setBusy(false)
@@ -197,7 +211,10 @@ export default function RegistrationForm() {
     required = false,
   ) {
     return (
-      <label key={field}>
+      <label
+        key={field}
+        className={isUnanswered(values[field]) ? 'unanswered' : undefined}
+      >
         {label}{required && ' *'}
         <input
           value={String(values[field] ?? '')}
@@ -238,7 +255,7 @@ export default function RegistrationForm() {
           <input value={accountEmail} readOnly />
         </label>
 
-        <label>
+        <label className={isUnanswered(values.provider_type) ? 'unanswered' : undefined}>
           Provider type *
           <select
             required
@@ -257,7 +274,7 @@ export default function RegistrationForm() {
           textField(field, label, true)
         )}
 
-        <label>
+        <label className={isUnanswered(stateCode) ? 'unanswered' : undefined}>
           State *
           <select
             required
@@ -281,7 +298,7 @@ export default function RegistrationForm() {
           </select>
         </label>
 
-        <details>
+        <details className={!selectedCounties.length ? 'unanswered-counties' : undefined}>
           <summary>
             Counties served * ({selectedCounties.length} selected)
           </summary>
@@ -321,8 +338,8 @@ export default function RegistrationForm() {
           textField('business_name', 'Business name', true)}
       </fieldset>
 
-      <fieldset>
-        <legend>Preferred information</legend>
+      <details>
+        <summary>Preferred information</summary>
 
 
 
@@ -336,7 +353,6 @@ export default function RegistrationForm() {
           defaultState={stateCode}
           onChange={(next) => {
             setLocations(next)
-            setDirty(true)
             setMessage('')
           }}
         />
@@ -355,7 +371,7 @@ export default function RegistrationForm() {
           </select>
         </label>
 
-        <label>
+        <label className={isUnanswered(values.additional_info) ? 'unanswered' : undefined}>
           Additional information
           <textarea
             rows={4}
@@ -365,7 +381,7 @@ export default function RegistrationForm() {
             }
           />
         </label>
-      </fieldset>
+      </details>
 
       <fieldset>
         <legend>Travel charges</legend>
@@ -374,7 +390,10 @@ export default function RegistrationForm() {
           ['price_per_mile', 'Price per mile ($)'],
           ['driving_hourly_rate', 'Driving hourly rate ($)'],
         ].map(([field, label]) => (
-          <label key={field}>
+          <label
+            key={field}
+            className={isUnanswered(values[field]) ? 'unanswered' : undefined}
+          >
             {label}
             <input
               type="number"
@@ -396,7 +415,10 @@ export default function RegistrationForm() {
           ['charges_roundtrip_mileage', 'Charge round-trip mileage'],
           ['charges_roundtrip_driving_time', 'Charge round-trip driving time'],
         ].map(([field, label]) => (
-          <label key={field}>
+          <label
+            key={field}
+            className={isUnanswered(values[field]) ? 'unanswered' : undefined}
+          >
             {label}
             <select
               value={String(values[field] ?? '')}
@@ -421,7 +443,10 @@ export default function RegistrationForm() {
           field !== 'charges_roundtrip_mileage' &&
           field !== 'charges_roundtrip_driving_time'
         ).map(([field, label]) => (
-          <label key={field}>
+          <label
+            key={field}
+            className={isUnanswered(values[field]) ? 'unanswered' : undefined}
+          >
             {label}
             <select
               value={String(values[field] ?? '')}
@@ -442,8 +467,20 @@ export default function RegistrationForm() {
         ))}
       </details>
 
-      <button type="submit" disabled={busy || verification.submitting}>
-        {busy ? 'Saving...' : 'Save Profile'}
+      <button
+        type="submit"
+        className={`profile-save ${
+          busy ? 'saving'
+            : saveFailed ? 'failed'
+            : canSave ? 'unsaved'
+            : 'saved'
+        }`}
+        disabled={busy || verification.submitting || !canSave}
+      >
+        {busy ? 'Saving...'
+          : saveFailed ? 'Retry Save'
+          : canSave ? 'Save Profile'
+          : '✓ Profile Saved'}
       </button>
 
       {profileSaved && (
