@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchApplications } from '../api/administration'
 import type {
-  ApplicationStatus,
+  ApplicationStatusFilter,
   ReviewApplication,
 } from '../api/administration'
 
@@ -10,9 +10,10 @@ interface Props {
 }
 
 const STATUSES: {
-  value: ApplicationStatus
+  value: ApplicationStatusFilter
   label: string
 }[] = [
+  { value: 'all', label: 'All statuses' },
   { value: 'pending', label: 'Pending review' },
   { value: 'approved', label: 'Approved' },
   {
@@ -26,7 +27,7 @@ const STATUSES: {
 
 export default function ApplicationQueue({ onSelect }: Props) {
   const [status, setStatus] =
-    useState<ApplicationStatus>('pending')
+    useState<ApplicationStatusFilter>('all')
 
   const [applications, setApplications] =
     useState<ReviewApplication[]>([])
@@ -59,7 +60,7 @@ export default function ApplicationQueue({ onSelect }: Props) {
     setRevision((value) => value + 1)
   }
 
-  function changeStatus(value: ApplicationStatus) {
+  function changeStatus(value: ApplicationStatusFilter) {
     if (value === status) return
 
     setLoading(true)
@@ -80,7 +81,7 @@ export default function ApplicationQueue({ onSelect }: Props) {
         id="admin-application-status"
         value={status}
         onChange={(event) =>
-          changeStatus(event.target.value as ApplicationStatus)
+          changeStatus(event.target.value as ApplicationStatusFilter)
         }
       >
         {STATUSES.map((item) => (
@@ -110,6 +111,7 @@ export default function ApplicationQueue({ onSelect }: Props) {
                 <tr>
                   <th>ID</th>
                   <th>Provider</th>
+                  <th>Status</th>
                   <th>Email</th>
                   <th>County</th>
                   <th>State</th>
@@ -132,6 +134,11 @@ export default function ApplicationQueue({ onSelect }: Props) {
                           application.last_name,
                         ].filter(Boolean).join(' ') ||
                         'Not provided'}
+                    </td>
+                    <td>
+                      {STATUSES.find(
+                        item => item.value === application.status
+                      )?.label ?? application.status}
                     </td>
                     <td>{application.account_email}</td>
                     <td>{application.county || '—'}</td>

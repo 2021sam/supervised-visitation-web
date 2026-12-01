@@ -13,6 +13,8 @@ export type ApplicationStatus =
   | 'rejected'
   | 'revoked'
 
+export type ApplicationStatusFilter = ApplicationStatus | 'all'
+
 export interface ReviewApplication {
   verification_id: number
   account_email: string
@@ -95,7 +97,7 @@ export function fetchAdministratorSession() {
 }
 
 export function fetchApplications(
-  status: ApplicationStatus = 'pending',
+  status: ApplicationStatusFilter = 'all',
 ) {
   return adminRequest<{
     applications: ReviewApplication[]

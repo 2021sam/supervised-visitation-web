@@ -23,7 +23,7 @@ def list_applications(
 ):
     """Return applications in the selected review queue."""
 
-    if status not in APPLICATION_STATUSES:
+    if status != "all" and status not in APPLICATION_STATUSES:
         raise ValueError("Invalid verification status.")
 
     with closing(connect(database_path)) as db:
@@ -55,7 +55,7 @@ def list_applications(
             FROM provider_verifications v
             LEFT JOIN registrations r
               ON r.account_email = v.account_email
-            WHERE v.status = ?
+            WHERE (? = 'all' OR v.status = ?)
               AND (
                   r.status IS NULL
                   OR r.status != 'deleted'
@@ -63,7 +63,7 @@ def list_applications(
             ORDER BY
                 COALESCE(v.submitted_at, v.created_at),
                 v.verification_id
-        """, (status,)).fetchall()
+        """, (status, status)).fetchall()
 
         return [dict(row) for row in rows]
 
