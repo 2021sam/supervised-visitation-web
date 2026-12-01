@@ -383,8 +383,8 @@ export default function RegistrationForm() {
         </label>
       </details>
 
-      <fieldset>
-        <legend>Travel charges</legend>
+      <details>
+        <summary>Travel charges</summary>
 
         {[
           ['price_per_mile', 'Price per mile ($)'],
@@ -434,7 +434,7 @@ export default function RegistrationForm() {
             </select>
           </label>
         ))}
-      </fieldset>
+      </details>
 
       <details>
         <summary>Services and contact preferences</summary>
