@@ -31,6 +31,7 @@ def approve_application(
     notes=None,
     database_path=DATABASE_PATH,
     storage_path=None,
+    automatic=False,
 ):
     """Approve an application and preserve its evidence atomically."""
 
@@ -74,6 +75,7 @@ def approve_application(
             db,
             application,
             verification_method,
+            automatic=automatic,
         )
 
         profile = db.execute("""
@@ -88,11 +90,10 @@ def approve_application(
         if profile is None:
             raise ValueError("Provider profile not found.")
 
-        qualifications = validate_qualification_eligibility(
-            db,
-            application,
-            profile,
-            verification_method,
+        qualifications = (
+            {} if automatic else validate_qualification_eligibility(
+                db, application, profile, verification_method
+            )
         )
 
         credentials = []

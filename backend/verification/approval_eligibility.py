@@ -6,7 +6,11 @@ from backend.verification.identity import personal_name
 
 from backend.verification.requirements import required_documents
 
-from backend.verification.acquisition_matching import matching_evidence
+from backend.verification.acquisition_matching import (
+    matching_evidence,
+    exact_court_match,
+    normalize_email,
+)
 
 
 def validate_identity(db, application, profile):
@@ -163,6 +167,8 @@ def validate_approval_eligibility(
     db,
     application,
     verification_method,
+    *,
+    automatic=False,
 ):
     """Validate recorded evidence within the caller's transaction."""
 
@@ -216,11 +222,17 @@ def validate_approval_eligibility(
             "Provider and application states do not match."
         )
 
-    identity = validate_identity(
-        db,
-        application,
-        profile,
-    )
+    if automatic:
+        if (
+            verification_method != "court_directory"
+            or application["status"] != "pending"
+            or application["court_listed"] != "yes"
+        ):
+            raise ValueError("Automatic court authorization is not permitted.")
+
+        identity = {"identity_check_id": None}
+    else:
+        identity = validate_identity(db, application, profile)
 
     result = {
         "verification_method": verification_method,
@@ -241,6 +253,27 @@ def validate_approval_eligibility(
             application,
             profile,
         )
+
+        if automatic:
+            record = {
+                "name": evidence["listed_name"],
+                "phone": evidence["listed_phone"],
+                "email": evidence["listed_email"],
+                "county": evidence["county"],
+                "state_code": evidence["state_code"],
+            }
+
+            if not (
+                evidence["reviewed_by"] == "automatic"
+                and evidence["extraction_method"] in ("docling", "html")
+                and evidence["content_sha256"]
+                and profile["email_verified_at"]
+                and normalize_email(record["email"])
+                and normalize_email(record["email"])
+                    == normalize_email(profile["account_email"])
+                and exact_court_match(record, dict(profile))
+            ):
+                raise ValueError("Exact official court directory match required.")
 
         result["verified_source_url"] = evidence["source_url"]
         result["court_evidence_id"] = evidence["evidence_id"]

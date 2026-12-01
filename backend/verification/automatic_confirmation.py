@@ -20,6 +20,7 @@ from backend.verification.acquisition_matching import (
 )
 from backend.verification.submission import submit_application
 from backend.verification.court_evidence import record_court_evidence
+from backend.verification.application_approval import approve_application
 
 
 def confirm_saved_directory(email, expected_url, database_path=DATABASE_PATH):
@@ -153,6 +154,16 @@ def confirm_saved_directory(email, expected_url, database_path=DATABASE_PATH):
         persist("validated", [
             "Name, phone, email, county and state match."
         ], current["submission_revision"])
+
+        approve_application(
+            current["verification_id"],
+            expected_submission_revision=current["submission_revision"],
+            verification_method="court_directory",
+            reviewed_by="automatic",
+            notes="Authorized based on exact official court directory match.",
+            database_path=database_path,
+            automatic=True,
+        )
 
         return evidence
 

@@ -371,7 +371,7 @@ CREATE TABLE IF NOT EXISTS verification_approvals (
         )
     ),
 
-    identity_check_id INTEGER NOT NULL,
+    identity_check_id INTEGER,
 
     court_evidence_id INTEGER,
 

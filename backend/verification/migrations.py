@@ -48,7 +48,9 @@ def migrate_approval_history(db):
 
     old_constraint = "UNIQUE (verification_id, submission_revision),"
 
-    if old_constraint not in table[0]:
+    old_identity = "identity_check_id INTEGER NOT NULL,"
+
+    if old_constraint not in table[0] and old_identity not in table[0]:
         return
 
     columns = ", ".join(
@@ -60,6 +62,8 @@ def migrate_approval_history(db):
 
     new_schema = table[0].replace(
         old_constraint, ""
+    ).replace(
+        old_identity, "identity_check_id INTEGER,"
     ).replace(
         "verification_approvals",
         "verification_approvals_new",

@@ -30,7 +30,7 @@ class AutomaticConfirmationTests(unittest.TestCase):
         with closing(connect(self.database)) as db, db:
             db.execute("""
                 UPDATE registrations
-                SET county = 'Example County'
+                SET county = 'Example County', zip_code = '94506'
                 WHERE account_email = ?
             """, (EMAIL,))
 
@@ -80,7 +80,7 @@ class AutomaticConfirmationTests(unittest.TestCase):
 
         application = get_application(EMAIL, self.database)
         self.assertTrue(application["court_confirmed"])
-        self.assertEqual(application["status"], "pending")
+        self.assertEqual(application["status"], "approved")
 
     def test_url_confirmation(self):
         extracted = {
@@ -111,7 +111,7 @@ class AutomaticConfirmationTests(unittest.TestCase):
         self.assertIsNotNone(result)
         application = get_application(EMAIL, self.database)
         self.assertTrue(application["court_confirmed"])
-        self.assertEqual(application["status"], "pending")
+        self.assertEqual(application["status"], "approved")
 
         saved = json.loads(application["court_validation_result"])
         self.assertEqual(saved["status"], "validated")
