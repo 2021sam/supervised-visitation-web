@@ -1,6 +1,12 @@
 """Authenticated professional verification API."""
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    HTTPException,
+    Request,
+    Response,
+)
 
 from backend.api.auth import require_same_origin
 from backend.api.registration import require_verified_email
@@ -12,6 +18,9 @@ from backend.verification.applications import (
 
 
 from backend.verification.submission import submit_application
+from backend.verification.submission_notification import (
+    notify_saved_submission,
+)
 
 
 router = APIRouter(prefix="/api/verification")
@@ -97,6 +106,7 @@ def update_application(
 def submit_verification(
     request: Request,
     response: Response,
+    background_tasks: BackgroundTasks,
 ):
     response.headers["Cache-Control"] = "no-store"
 
@@ -110,6 +120,11 @@ def submit_verification(
             status_code=422,
             detail=str(exc),
         ) from exc
+
+    background_tasks.add_task(
+        notify_saved_submission,
+        email,
+    )
 
     return {
         "application": application,

@@ -77,6 +77,13 @@ class VerificationSubmissionAPITests(unittest.TestCase):
             item.start()
             self.addCleanup(item.stop)
 
+        notification = patch(
+            "backend.api.verification.notify_saved_submission"
+        )
+        self.notification = notification.start()
+        self.addCleanup(notification.stop)
+
+
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
 
@@ -318,6 +325,58 @@ class VerificationSubmissionAPITests(unittest.TestCase):
             """, (self.email,)).fetchone()
 
         self.assertEqual(profile["status"], "hidden")
+
+    def test_successful_submission_notifies_admin(self):
+        self.sign_in()
+        self.create_profile()
+        self.create_application()
+
+        response = self.submit()
+
+        self.assertEqual(response.status_code, 200)
+        self.notification.assert_called_once_with(self.email)
+
+    def test_failed_submission_does_not_notify_admin(self):
+        self.sign_in()
+        self.create_profile()
+
+        response = self.submit()
+
+        self.assertEqual(response.status_code, 422)
+        self.notification.assert_not_called()
+
+    def test_duplicate_submission_notifies_only_once(self):
+        self.sign_in()
+        self.create_profile()
+        self.create_application()
+
+        self.assertEqual(self.submit().status_code, 200)
+        self.assertEqual(self.submit().status_code, 422)
+
+        self.notification.assert_called_once_with(self.email)
+
+    def test_unauthenticated_submission_does_not_notify(self):
+        self.assertEqual(self.submit().status_code, 401)
+        self.notification.assert_not_called()
+
+    def test_notification_failure_preserves_submission(self):
+        self.sign_in()
+        self.create_profile()
+        self.create_application()
+
+        self.notification.return_value = False
+
+        response = self.submit()
+
+        self.assertEqual(response.status_code, 200)
+
+        application = get_application(
+            self.email,
+            self.database_path,
+        )
+
+        self.assertEqual(application["status"], "pending")
+        self.notification.assert_called_once_with(self.email)
 
     def test_no_cache(self):
         self.sign_in()
