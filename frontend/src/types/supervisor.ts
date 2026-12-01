@@ -3,6 +3,7 @@ import type { PreferredLocation } from './preferredLocation'
 export interface Supervisor {
   preferred_locations?: PreferredLocation[]
   supervisor_id: number
+  credentialed?: boolean
   name: string
   phone: string
   email: string

@@ -1,6 +1,7 @@
 """Independent tests for professional publication eligibility."""
 
 import unittest
+from unittest.mock import patch
 
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
@@ -9,6 +10,7 @@ from backend.registration.database import connect
 from backend.publication.eligibility import (
     PublicationEligibilityError,
     validate_professional_approval,
+    is_credentialed,
     validate_publication_eligibility,
     validate_approval_expiration,
 )
@@ -372,7 +374,7 @@ class PublicationEligibilityTests(unittest.TestCase):
         ):
             self.validate(complete=True)
 
-    def test_active_status_cannot_bypass_verification(self):
+    def test_active_status_cannot_bypass_agreement(self):
         self.fixture.prepare()
 
         self.fixture.execute("""
@@ -382,9 +384,92 @@ class PublicationEligibilityTests(unittest.TestCase):
 
         with self.assertRaisesRegex(
             PublicationEligibilityError,
-            "approval is required",
+            "Required provider agreements and publication consent",
         ):
             self.validate(complete=True)
+
+    def credentialed(self):
+        with closing(connect(self.fixture.path)) as db:
+            profile = db.execute(
+                "SELECT * FROM registrations LIMIT 1"
+            ).fetchone()
+            return is_credentialed(db, profile)
+
+    def test_unverified_listing_with_consent(self):
+        self.fixture.prepare()
+        self.fixture.execute("DELETE FROM provider_verifications")
+
+        with patch(
+            "backend.registration.agreements.has_accepted_agreement",
+            return_value=True,
+        ):
+            self.validate(complete=True)
+
+        self.assertFalse(self.credentialed())
+
+    def test_listing_status_policy(self):
+        self.fixture.prepare()
+
+        allowed = (
+            "draft",
+            "pending",
+            "additional_information_required",
+        )
+
+        blocked = ("rejected", "revoked")
+
+        with patch(
+            "backend.registration.agreements.has_accepted_agreement",
+            return_value=True,
+        ):
+            for status in allowed + blocked:
+                with self.subTest(status=status):
+                    self.fixture.execute(
+                        "UPDATE provider_verifications "
+                        "SET status = '" + status + "'"
+                    )
+
+                    if status in blocked:
+                        with self.assertRaisesRegex(
+                            PublicationEligibilityError,
+                            "prevents publication",
+                        ):
+                            self.validate(complete=True)
+                    else:
+                        self.validate(complete=True)
+
+                    self.assertFalse(self.credentialed())
+
+    def test_approval_automatically_grants_credentialed_status(self):
+        self.approve_provider()
+        self.assertTrue(self.credentialed())
+
+    def test_expiration_removes_credentials_not_listing(self):
+        self.approve_provider()
+        self.assertTrue(self.credentialed())
+
+        self.fixture.execute("""
+            UPDATE provider_verifications
+            SET expires_at = '2000-01-01 00:00:00'
+        """)
+
+        self.assertFalse(self.credentialed())
+
+        with patch(
+            "backend.registration.agreements.has_accepted_agreement",
+            return_value=True,
+        ):
+            self.validate(complete=True)
+
+    def test_missing_evidence_prevents_credentialed_status(self):
+        self.approve_provider()
+        self.assertTrue(self.credentialed())
+
+        self.fixture.execute(
+            "DELETE FROM verification_approvals"
+        )
+
+        self.assertFalse(self.credentialed())
 
     def test_validation_does_not_modify_database(self):
         self.approve_provider()

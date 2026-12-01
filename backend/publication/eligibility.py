@@ -110,10 +110,34 @@ def validate_professional_approval(db, profile):
     }
 
 
-def validate_publication_eligibility(db, profile):
-    """Require professional approval and a saved agreement acceptance."""
+def is_credentialed(db, profile):
+    """Return whether professional approval is currently valid."""
+    try:
+        validate_professional_approval(db, profile)
+    except PublicationEligibilityError:
+        return False
 
-    validate_professional_approval(db, profile)
+    return True
+
+
+def validate_publication_eligibility(db, profile):
+    """Require listing consent and exclude rejected or revoked applicants."""
+
+    if profile["status"] == "deleted":
+        raise PublicationEligibilityError(
+            "This profile has been deleted."
+        )
+
+    application = db.execute("""
+        SELECT status
+        FROM provider_verifications
+        WHERE account_email = ?
+    """, (profile["account_email"],)).fetchone()
+
+    if application and application["status"] in ("rejected", "revoked"):
+        raise PublicationEligibilityError(
+            "Professional verification status prevents publication."
+        )
 
     from backend.registration.agreements import has_accepted_agreement
 

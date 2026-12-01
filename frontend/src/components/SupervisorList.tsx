@@ -1,4 +1,5 @@
 import type { Supervisor } from '../types/supervisor'
+import CredentialedStar from './CredentialedStar'
 
 interface Props {
   supervisors: Supervisor[]
@@ -16,7 +17,12 @@ export default function SupervisorList({ supervisors }: Props) {
           key={supervisor.supervisor_id}
           className="supervisor-card"
         >
-          <h2>{supervisor.name}</h2>
+          <h2>
+            {supervisor.name}
+            <CredentialedStar
+              credentialed={supervisor.credentialed}
+            />
+          </h2>
 
           {supervisor.phone && (
             <p>Phone: {supervisor.phone}</p>

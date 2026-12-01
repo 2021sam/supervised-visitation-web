@@ -1,0 +1,216 @@
+"""Integration tests for publication and credential lifecycle."""
+
+import unittest
+
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+
+from backend.main import app
+from backend.registration.agreements import (
+    accept_agreement,
+    current_agreement,
+)
+from backend.publication.rebuild import rebuild_directory
+
+import test_application_approval as fixtures
+
+
+SEARCHES = (
+    {},
+    {"state_code": "CA"},
+    {"state_code": "CA", "county": "Contra Costa"},
+    {"county_geoid": "06013"},
+    {
+        "state_code": "CA",
+        "zip_code": "94506",
+        "radius_miles": 25,
+    },
+)
+
+
+class ListingLifecycleTests(unittest.TestCase):
+
+    def setUp(self):
+        self.fixture = fixtures.ApplicationApprovalTests()
+        self.addCleanup(self.fixture.doCleanups)
+        self.fixture.setUp()
+
+        self.directory = self.fixture.root / "directory.db"
+
+        self.fixture.execute("""
+            UPDATE registrations
+            SET email_verified_at = CURRENT_TIMESTAMP,
+                email = ?,
+                phone_visibility = 'public',
+                email_visibility = 'public',
+                status = 'active'
+        """, (fixtures.EMAIL,))
+
+        patches = {
+            "backend.database.supervisors.DATABASE":
+                self.directory,
+            "backend.database.supervisors.REGISTRATION_DATABASE":
+                self.fixture.path,
+        }
+
+        for target, value in patches.items():
+            mock = patch(target, value)
+            mock.start()
+            self.addCleanup(mock.stop)
+
+        self.client = TestClient(
+            app,
+            base_url="https://directory.example.com",
+        )
+        self.addCleanup(self.client.close)
+
+    def accept(self):
+        agreement = current_agreement()
+
+        accept_agreement(
+            fixtures.EMAIL,
+            {
+                "version": agreement["version"],
+                "sha256": agreement["sha256"],
+                "agreement_accepted": True,
+                "publication_consent": True,
+            },
+            database_path=self.fixture.path,
+        )
+
+    def rebuild(self):
+        return rebuild_directory(
+            source_path=self.fixture.root / "registry.db",
+            destination_path=self.directory,
+            registration_path=self.fixture.path,
+        )
+
+    def search(self, parameters):
+        response = self.client.get(
+            "/api/supervisors",
+            params=parameters,
+        )
+
+        self.assertEqual(
+            response.status_code, 200, response.text
+        )
+
+        return response.json()["supervisors"]
+
+    def assert_listing(self, credentialed, phone="", email=""):
+        for parameters in SEARCHES:
+            with self.subTest(parameters=parameters):
+                rows = self.search(parameters)
+
+                self.assertEqual(len(rows), 1)
+                self.assertIs(
+                    rows[0]["credentialed"], credentialed
+                )
+                self.assertEqual(rows[0]["phone"], phone)
+                self.assertEqual(rows[0]["email"], email)
+
+    def assert_unlisted(self):
+        for parameters in SEARCHES:
+            with self.subTest(parameters=parameters):
+                self.assertEqual(self.search(parameters), [])
+
+    def test_agreement_required(self):
+        self.assertEqual(self.rebuild(), 0)
+        self.assert_unlisted()
+
+        self.accept()
+
+        self.assertEqual(self.rebuild(), 1)
+        self.assert_listing(False)
+
+    def test_unverified_to_approved_to_expired(self):
+        self.accept()
+
+        self.assertEqual(self.rebuild(), 1)
+        self.assert_listing(False)
+
+        self.fixture.ready()
+        self.assert_listing(False)
+
+        self.fixture.approve()
+
+        # No directory rebuild after professional approval.
+        self.assert_listing(
+            True,
+            phone="9255550100",
+            email=fixtures.EMAIL,
+        )
+
+        self.fixture.execute("""
+            UPDATE provider_verifications
+            SET expires_at = '2000-01-01 00:00:00'
+        """)
+
+        # No directory rebuild after expiration.
+        self.assert_listing(False)
+
+    def test_approved_privacy_preferences_respected(self):
+        self.accept()
+        self.fixture.ready()
+        self.fixture.approve()
+
+        self.assertEqual(self.rebuild(), 1)
+
+        self.assert_listing(
+            True,
+            phone="9255550100",
+            email=fixtures.EMAIL,
+        )
+
+        self.fixture.execute("""
+            UPDATE registrations
+            SET phone_visibility = 'hidden',
+                email_visibility = 'hidden'
+        """)
+
+        self.assert_listing(True)
+
+    def test_rejected_listing_removed(self):
+        self.accept()
+        self.fixture.prepare()
+
+        self.assertEqual(self.rebuild(), 1)
+        self.assert_listing(False)
+
+        self.fixture.execute("""
+            UPDATE provider_verifications
+            SET status = 'rejected'
+        """)
+
+        self.assert_unlisted()
+
+    def test_revoked_listing_removed(self):
+        self.accept()
+        self.fixture.ready()
+        self.fixture.approve()
+
+        self.assertEqual(self.rebuild(), 1)
+
+        self.fixture.execute("""
+            UPDATE provider_verifications
+            SET status = 'revoked'
+        """)
+
+        self.assert_unlisted()
+
+    def test_unpublished_listing_removed(self):
+        self.accept()
+
+        self.assertEqual(self.rebuild(), 1)
+        self.assert_listing(False)
+
+        self.fixture.execute("""
+            UPDATE registrations
+            SET status = 'hidden'
+        """)
+
+        self.assert_unlisted()
+
+
+if __name__ == "__main__":
+    unittest.main()

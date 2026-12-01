@@ -50,6 +50,10 @@ def public_profile(registration):
     if registration.get("calendar_visibility") != "public":
         result["calendar_url"] = None
 
+    if not registration.get("credentialed", False):
+        result["phone"] = ""
+        result["email"] = ""
+
     if not result["phone"]:
         result["phone_is_cell"] = None
 

@@ -1,5 +1,6 @@
 import LanguageSelector from './LanguageSelector'
 import SupervisorDetails from './SupervisorDetails'
+import CredentialedStar from './CredentialedStar'
 import SupervisorZip from './SupervisorZip'
 import ProviderContact from './ProviderContact'
 import { Fragment, useState } from 'react'
@@ -232,7 +233,12 @@ export default function SupervisorTable({
             }>
               <td>
                 <div className="provider-name">
-                  <span>{supervisor.name}</span>
+                  <span>
+                    {supervisor.name}
+                    <CredentialedStar
+                      credentialed={supervisor.credentialed}
+                    />
+                  </span>
                   <ProviderVisibility
                     hidden={records[String(supervisor.supervisor_id)]?.hidden === true}
                     onToggle={() => toggleVisibility(supervisor.supervisor_id)}

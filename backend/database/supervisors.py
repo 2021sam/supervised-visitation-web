@@ -5,6 +5,7 @@ from contextlib import closing
 from pathlib import Path
 
 from backend.publication.schema import PUBLIC_COLUMNS
+from backend.publication.public_fields import public_profile
 from backend.publication.registrations import read_registrations
 from backend.registration.database import DATABASE_PATH as REGISTRATION_DATABASE
 from backend.database.locations import read_published_locations
@@ -63,19 +64,30 @@ def list_supervisors(state_code=None, county=None):
             for row in connection.execute(query, parameters)
         ]
 
-        eligible_ids = {
-            -registration["registration_id"]
+        eligible_registrations = {
+            -registration["registration_id"]: registration
             for registration in read_registrations(REGISTRATION_DATABASE)
         }
 
         supervisors = [
             supervisor for supervisor in supervisors
-            if supervisor["supervisor_id"] in eligible_ids
+            if supervisor["supervisor_id"] in eligible_registrations
         ]
 
         locations = read_published_locations(connection)
 
         for supervisor in supervisors:
+            registration = eligible_registrations[
+                supervisor["supervisor_id"]
+            ]
+
+            current_public = public_profile(registration)
+
+            supervisor["credentialed"] = registration["credentialed"]
+
+            for field in ("phone", "email", "phone_is_cell"):
+                supervisor[field] = current_public[field]
+
             supervisor["preferred_locations"] = locations.get(
                 supervisor["supervisor_id"], []
             )

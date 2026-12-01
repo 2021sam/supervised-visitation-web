@@ -190,7 +190,7 @@ export default function RegistrationForm() {
       setProfileStatus(String(result.profile?.status ?? 'hidden'))
       setSavedSnapshot(currentSnapshot)
       setSaveFailed(result.publication_success === false)
-      setMessage('Your profile has been saved.')
+
 
       if (result.publication_success === false) {
         setError(
@@ -238,8 +238,18 @@ export default function RegistrationForm() {
   }
 
   return (
-    <form className="registration-form" onSubmit={handleSave}>
-      <h2>Provider registration</h2>
+    <form
+      className="registration-form"
+      onSubmit={handleSave}
+      onInvalidCapture={(event) => {
+        let section = (event.target as HTMLElement).closest("details")
+        while (section) {
+          section.open = true
+          section = section.parentElement?.closest("details") ?? null
+        }
+      }}
+    >
+      <h2>Supervisor Profile</h2>
 
       <ProfilePhoto
         photo={photo}
@@ -255,8 +265,8 @@ export default function RegistrationForm() {
         }}
       />
 
-      <fieldset className="registration-required">
-        <legend>Required information</legend>
+      <details className="registration-required" open>
+        <summary>Required Information</summary>
 
         <label>
           Verified account email
@@ -264,7 +274,7 @@ export default function RegistrationForm() {
         </label>
 
         <label className={isUnanswered(values.provider_type) ? 'unanswered' : undefined}>
-          Provider type *
+          Supervisor type *
           <select
             required
             value={String(values.provider_type ?? '')}
@@ -272,7 +282,7 @@ export default function RegistrationForm() {
               update('provider_type', event.target.value || null)
             }
           >
-            <option value="">Select provider type</option>
+            <option value="">Select supervisor type</option>
             <option value="individual">Individual</option>
             <option value="agency">Agency</option>
           </select>
@@ -344,7 +354,7 @@ export default function RegistrationForm() {
 
         {values.provider_type === 'agency' &&
           textField('business_name', 'Business name', true)}
-      </fieldset>
+      </details>
 
       <details>
         <summary>Preferred information</summary>
@@ -491,6 +501,10 @@ export default function RegistrationForm() {
           : '✓ Profile Saved'}
       </button>
 
+      <hr className="listing-management-divider" />
+
+      <h2>Manage Your Listing</h2>
+
       {profileSaved && (
         <>
           {dirty && (
@@ -623,8 +637,7 @@ export default function RegistrationForm() {
               </button>
 
               <p>
-                Submission does not constitute approval
-                or authorization to publish your listing.
+                Submission does not constitute professional approval.
               </p>
             </fieldset>
           )}

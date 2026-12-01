@@ -327,15 +327,52 @@ class RegistrationAPITests(unittest.TestCase):
             before,
         )
 
-    def test_publication_without_verification_blocked(self):
+    def accept_listing_agreement(self):
+        from backend.registration.agreements import (
+            current_agreement,
+            accept_agreement,
+        )
+
+        agreement = current_agreement()
+
+        accept_agreement(
+            self.email,
+            {
+                "version": agreement["version"],
+                "sha256": agreement["sha256"],
+                "agreement_accepted": True,
+                "publication_consent": True,
+            },
+            database_path=self.path,
+        )
+
+    def assert_publication_allowed(self):
+        with patch.dict(os.environ, {
+            "PROFILE_PUBLICATION_ENABLED": "1",
+        }):
+            response = self.action("publish")
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(
+            response.json()["profile"]["status"],
+            "active",
+        )
+
+    def test_publication_without_agreement_blocked(self):
         self.prepare_publication_profile()
 
         self.assert_publication_blocked(
-            "Professional verification is required"
+            "Required provider agreements and publication consent"
         )
 
-    def test_unapproved_publication_blocked(self):
+    def test_publication_without_verification_allowed(self):
         self.prepare_publication_profile()
+        self.accept_listing_agreement()
+        self.assert_publication_allowed()
+
+    def test_publication_by_verification_status(self):
+        self.prepare_publication_profile()
+        self.accept_listing_agreement()
 
         save_application(
             self.email,
@@ -359,11 +396,14 @@ class RegistrationAPITests(unittest.TestCase):
                         WHERE account_email = ?
                     """, (status, self.email))
 
-                self.assert_publication_blocked(
-                    "Professional verification approval is required"
-                )
+                if status in ("rejected", "revoked"):
+                    self.assert_publication_blocked(
+                        "Professional verification status prevents publication"
+                    )
+                else:
+                    self.assert_publication_allowed()
 
-    def test_expired_publication_blocked(self):
+    def test_expired_verification_allows_publication(self):
         self.prepare_publication_profile()
 
         save_application(
@@ -384,11 +424,10 @@ class RegistrationAPITests(unittest.TestCase):
                 WHERE account_email = ?
             """, (self.email,))
 
-        self.assert_publication_blocked(
-            "Professional verification has expired"
-        )
+        self.accept_listing_agreement()
+        self.assert_publication_allowed()
 
-    def test_publication_without_approval_evidence_blocked(self):
+    def test_publication_without_approval_evidence_allowed(self):
         self.prepare_publication_profile()
 
         save_application(
@@ -408,9 +447,8 @@ class RegistrationAPITests(unittest.TestCase):
                 WHERE account_email = ?
             """, (self.email,))
 
-        self.assert_publication_blocked(
-            "Professional verification approval evidence is missing"
-        )
+        self.accept_listing_agreement()
+        self.assert_publication_allowed()
 
     def test_legacy_terms_do_not_authorize_publication(self):
         self.prepare_publication_profile()
@@ -424,7 +462,7 @@ class RegistrationAPITests(unittest.TestCase):
             """, (self.email,))
 
         self.assert_publication_blocked(
-            "Professional verification is required"
+            "Required provider agreements and publication consent"
         )
 
     def test_hide_and_delete_without_verification(self):
@@ -460,7 +498,7 @@ class RegistrationAPITests(unittest.TestCase):
 
                 eligibility.assert_not_called()
 
-    def test_direct_status_change_cannot_bypass_verification(self):
+    def test_direct_status_change_cannot_bypass_agreement(self):
         from backend.registration.status import change_status
         from backend.publication.eligibility import (
             PublicationEligibilityError,
@@ -472,7 +510,7 @@ class RegistrationAPITests(unittest.TestCase):
 
         with self.assertRaisesRegex(
             PublicationEligibilityError,
-            "Professional verification is required",
+            "Required provider agreements and publication consent",
         ):
             change_status(
                 self.email,

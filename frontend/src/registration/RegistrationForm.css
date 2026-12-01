@@ -157,3 +157,10 @@
   color: #15803d;
   font-weight: 600;
 }
+
+/* Separate profile editing from listing management. */
+.registration-form .listing-management-divider {
+    border: 0;
+    border-top: 1px solid #aaa;
+    margin: 2rem 0;
+}

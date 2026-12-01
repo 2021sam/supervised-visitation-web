@@ -11,6 +11,7 @@ from backend.registration.travel_rates import read_travel_rates
 from backend.registration.locations import read_locations
 from backend.publication.eligibility import (
     PublicationEligibilityError,
+    is_credentialed,
     validate_publication_eligibility,
 )
 
@@ -56,6 +57,10 @@ def read_registrations(database_path=DATABASE_PATH):
             registration["preferred_locations"] = read_locations(
                 db,
                 registration["registration_id"],
+            )
+
+            registration["credentialed"] = is_credentialed(
+                db, registration
             )
 
             registrations.append(registration)

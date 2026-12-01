@@ -77,7 +77,7 @@ export default function PublicationActions({
 
       setMessage({
         publish: 'Your profile has been published.',
-        hide: 'Your profile is now hidden.',
+        hide: 'Your profile has been unpublished.',
         delete: 'Your directory listing has been deleted.',
       }[action])
     } catch (err) {
@@ -89,7 +89,7 @@ export default function PublicationActions({
 
   return (
     <fieldset>
-      <legend>Directory listing</legend>
+      <legend>Supervisor Participation Agreement</legend>
 
       <p>
         Status: {{
@@ -108,7 +108,7 @@ export default function PublicationActions({
           {!agreement.accepted && (
             <details>
               <summary>
-                Provider Participation Agreement and Public Listing Consent
+                Participation Agreement and Public Listing Consent
               </summary>
               <div className="agreement-markdown" style={{
                 maxHeight: '400px',
@@ -152,7 +152,7 @@ export default function PublicationActions({
                   disabled={disabled || busy}
                   onChange={e => setAccepted(e.target.checked)}
                 />
-                {' '}I have read and agree to the Provider
+                {' '}I have read and agree to the Supervisor
                 Participation Agreement.
               </label>
 
@@ -163,8 +163,8 @@ export default function PublicationActions({
                   disabled={disabled || busy}
                   onChange={e => setConsent(e.target.checked)}
                 />
-                {' '}I authorize publication of my approved
-                provider profile under the Public Listing Consent.
+                {' '}I authorize publication of my public
+                supervisor profile under the Public Listing Consent.
               </label>
             </div>
           )}
@@ -193,7 +193,7 @@ export default function PublicationActions({
               disabled={disabled || busy}
               onClick={() => run('hide')}
             >
-              Hide Profile
+              Unpublish Profile
             </button>
           )}
 
