@@ -74,7 +74,7 @@ export default function AuthPanel({ profilePage = false }: { profilePage?: boole
       setSession(result)
       setToken('')
       setOpen(false)
-      window.history.replaceState(null, '', '/')
+      window.location.assign('/profile')
     } catch (err) {
       setError((err as Error).message)
     } finally {
