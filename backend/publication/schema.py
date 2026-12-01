@@ -19,6 +19,7 @@ PUBLIC_COLUMNS = {
     "is_smoker": "INTEGER",
     "uses_vape": "INTEGER",
     "price_per_mile": "INTEGER",
+    "hourly_rate": "INTEGER",
     "driving_hourly_rate": "INTEGER",
     "charges_roundtrip_mileage": "INTEGER",
     "charges_roundtrip_driving_time": "INTEGER",

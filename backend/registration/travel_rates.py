@@ -1,6 +1,7 @@
 """Read and save standard travel rates."""
 
 RATE_UNITS = {
+    "hourly_rate": "hour",
     "price_per_mile": "mile",
     "driving_hourly_rate": "hour",
 }
@@ -13,7 +14,7 @@ def read_travel_rates(db, registration_id):
         SELECT rate_type, amount
         FROM registration_rates
         WHERE registration_id = ?
-          AND rate_type IN ('price_per_mile', 'driving_hourly_rate')
+          AND rate_type IN ('hourly_rate', 'price_per_mile', 'driving_hourly_rate')
           AND minimum_children IS NULL
           AND maximum_children IS NULL
     """, (registration_id,))

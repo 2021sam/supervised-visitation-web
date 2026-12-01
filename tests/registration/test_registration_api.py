@@ -783,6 +783,20 @@ class RegistrationAPITests(unittest.TestCase):
                 original[field],
             )
 
+    def test_hourly_rate(self):
+        self.sign_in()
+
+        for amount in (75000, 85500, 0, None):
+            with self.subTest(amount=amount):
+                response = self.save({"hourly_rate": amount})
+                self.assertEqual(response.status_code, 200)
+                profile = self.read().json()["profile"]
+                self.assertEqual(profile["hourly_rate"], amount)
+
+        self.assertEqual(
+            self.save({"hourly_rate": -100}).status_code, 422
+        )
+
     def test_travel_rates(self):
         self.sign_in()
         response = self.save({

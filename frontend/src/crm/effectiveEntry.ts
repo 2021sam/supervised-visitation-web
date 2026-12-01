@@ -14,9 +14,9 @@ export function getEffectiveEntry(
 ): CRMEntry {
   return {
     ...createCRMEntry(),
-    hourlyQuote: getPublishedHourlyRate(
-      supervisor.additional_info,
-    ),
+    hourlyQuote: supervisor.hourly_rate != null
+      ? supervisor.hourly_rate / 1000
+      : getPublishedHourlyRate(supervisor.additional_info),
     transportsChild: getPublishedTransportation(
       supervisor.additional_info,
     ),

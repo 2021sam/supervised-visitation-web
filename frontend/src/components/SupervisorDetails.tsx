@@ -33,6 +33,8 @@ export default function SupervisorDetails({ supervisor: s }: Props) {
     ['Smoker', yesNo(s.is_smoker)],
     ['Vaping', yesNo(s.uses_vape)],
     ['Cell phone', yesNo(s.phone_is_cell)],
+    ['Supervised visitation hourly rate',
+      rate(s.hourly_rate, ' / hour') ?? 'Contact for pricing'],
     ['Mileage charge', rate(s.price_per_mile, ' / mile')],
     ['Driving time charge', rate(s.driving_hourly_rate, ' / hour')],
     ['Round-trip mileage charges', yesNo(s.charges_roundtrip_mileage)],

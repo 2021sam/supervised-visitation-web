@@ -319,6 +319,23 @@ class TestDirectoryRebuild(unittest.TestCase):
             [("", "")],
         )
 
+    def test_hourly_rate_publication(self):
+        registration_id = self.seed_registration()
+
+        for amount in (75000, 85500, 0, None):
+            with self.subTest(amount=amount):
+                with closing(connect(self.registration)) as db, db:
+                    save_travel_rates(db, registration_id, {
+                        "hourly_rate": amount,
+                    })
+
+                self.eligible_rebuild()
+
+                self.assertEqual(
+                    self.rows("SELECT hourly_rate FROM supervisors"),
+                    [(amount,)],
+                )
+
     def test_travel_rates_preserved(self):
         self.seed_registration()
         self.eligible_rebuild()

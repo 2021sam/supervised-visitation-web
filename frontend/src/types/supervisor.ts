@@ -39,6 +39,7 @@ export interface Supervisor {
   is_smoker?: number | null
   uses_vape?: number | null
   price_per_mile?: number | null
+  hourly_rate?: number | null
   driving_hourly_rate?: number | null
   charges_roundtrip_mileage?: number | null
   charges_roundtrip_driving_time?: number | null

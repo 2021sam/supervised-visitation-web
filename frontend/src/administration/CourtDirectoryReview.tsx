@@ -118,6 +118,10 @@ export default function CourtDirectoryReview({
     setEditing(true)
   }
 
+  const submittedLink = safeHttpsUrl(
+    application.court_directory_url || '',
+  )
+
   const sourceLink = safeHttpsUrl(fields.source_url)
 
   const ready =
@@ -180,6 +184,19 @@ export default function CourtDirectoryReview({
           {current ? 'Evidence recorded' : 'Pending'}
         </strong>
       </p>
+
+      {submittedLink && (
+        <p>
+          <a
+            href={submittedLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="credential-view"
+          >
+            View Submitted Court Directory
+          </a>
+        </p>
+      )}
 
       {current && (
         <>

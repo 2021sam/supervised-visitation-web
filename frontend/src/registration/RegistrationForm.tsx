@@ -77,6 +77,7 @@ export default function RegistrationForm() {
           'business_name',
           'additional_info',
           'price_per_mile',
+          'hourly_rate',
           'driving_hourly_rate',
           'calendar_visibility',
         ]) {
@@ -85,6 +86,7 @@ export default function RegistrationForm() {
 
         for (const field of [
           'price_per_mile',
+          'hourly_rate',
           'driving_hourly_rate',
         ]) {
           initial[field] = initial[field] == null
@@ -173,6 +175,7 @@ export default function RegistrationForm() {
 
       for (const field of [
         'price_per_mile',
+        'hourly_rate',
         'driving_hourly_rate',
       ]) {
         const value = values[field]
@@ -291,6 +294,20 @@ export default function RegistrationForm() {
         {requiredFields.map(([field, label]) =>
           textField(field, label, true)
         )}
+
+        <label>
+          Supervised Visitation Hourly Rate ($)
+          <input
+            type="number"
+            min="0"
+            step="1"
+            placeholder="Contact for pricing"
+            value={String(values.hourly_rate ?? '')}
+            onChange={(event) =>
+              update('hourly_rate', event.target.value || null)
+            }
+          />
+        </label>
 
         <label className={isUnanswered(stateCode) ? 'unanswered' : undefined}>
           State *
