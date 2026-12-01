@@ -16,6 +16,7 @@ from backend.registration.database import (
 
 from backend.verification.acquisition_matching import (
     matching_evidence,
+    exact_court_match,
 )
 
 
@@ -70,6 +71,8 @@ def record_court_evidence(
     reviewed_by,
     review_notes,
     database_path=DATABASE_PATH,
+    automatic=False,
+    expected_directory_url=None,
 ):
     """Record a reviewed court listing without approving an application."""
 
@@ -168,6 +171,22 @@ def record_court_evidence(
                 raise ValueError(
                     "Court jurisdiction does not match provider profile."
                 )
+
+            if automatic:
+                if application["court_directory_url"] != expected_directory_url:
+                    raise ValueError("Court directory URL has changed.")
+
+                if not exact_court_match(
+                    {
+                        "name": listed_name,
+                        "phone": listed_phone,
+                        "email": listed_email,
+                        "county": county,
+                        "state_code": state_code,
+                    },
+                    dict(profile),
+                ):
+                    raise ValueError("Exact court listing match is required.")
 
             evidence = matching_evidence(
                 {

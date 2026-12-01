@@ -54,16 +54,51 @@ export function useVerification() {
     return () => { active = false }
   }, [])
 
+  useEffect(() => {
+    if (
+      !application?.court_directory_url ||
+      application.court_confirmed ||
+      application.court_listed !== 'yes' ||
+      !['draft', 'pending'].includes(application.status)
+    ) return
+
+    let active = true
+    let attempts = 0
+
+    const timer = window.setInterval(async () => {
+      if (++attempts >= 65) window.clearInterval(timer)
+
+      try {
+        const result = await fetchVerification()
+        if (active && result.application) {
+          setApplication(result.application)
+        }
+      } catch {
+        // Preserve the last successfully loaded status.
+      }
+    }, 5000)
+
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [
+    application?.court_directory_url,
+    application?.court_confirmed,
+    application?.court_listed,
+    application?.status,
+  ])
+
   function updateSelection(next: VerificationSelection) {
     setSelection(next)
     setMessage('')
     setError('')
   }
 
-  async function save(stateCode: string) {
+  async function save(stateCode: string, next = selection) {
     if (loading || saving || submitting) return
 
-    if (!selection.courtListed) {
+    if (!next.courtListed) {
       setError('Please select a verification pathway.')
       return
     }
@@ -74,10 +109,10 @@ export function useVerification() {
 
     try {
       const result = await saveVerification({
-        court_listed: selection.courtListed,
+        court_listed: next.courtListed,
         state_code: stateCode,
         court_directory_url:
-          selection.courtDirectoryUrl.trim() || null,
+          next.courtDirectoryUrl.trim() || null,
       })
 
       setApplication(result.application)

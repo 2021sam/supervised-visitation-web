@@ -14,6 +14,8 @@ from backend.main import app
 from backend.auth.database import initialize as initialize_auth
 from backend.auth.sessions import create_session, get_session_email
 from backend.registration.database import initialize as initialize_registration
+from backend.registration.profiles import save_profile
+from backend.verification.submission import submit_application
 from backend.verification.database import initialize
 from backend.verification.applications import (
     get_application,
@@ -56,6 +58,19 @@ class VerificationAPITests(unittest.TestCase):
                     database_path=self.path,
                 ),
         }
+
+        patches["backend.api.verification.submit_application"] = partial(
+            submit_application,
+            database_path=self.path,
+        )
+
+        for target in (
+            "backend.api.verification.notify_saved_submission",
+            "backend.api.verification.confirm_saved_directory",
+        ):
+            mock = patch(target)
+            mock.start()
+            self.addCleanup(mock.stop)
 
         for target, replacement in patches.items():
             mock = patch(target, replacement)
@@ -111,6 +126,20 @@ class VerificationAPITests(unittest.TestCase):
     def test_save_and_retrieve(self):
         self.sign_in()
 
+        save_profile(
+            self.email,
+            {
+                "first_name": "Test",
+                "last_name": "Provider",
+                "provider_type": "individual",
+                "phone": "9255550100",
+                "zip_code": "94526",
+                "state_code": "CA",
+                "county": "Contra Costa",
+            },
+            database_path=self.path,
+        )
+
         response = self.save(
             court_directory_url="https://court.example.invalid/list"
         )
@@ -119,7 +148,7 @@ class VerificationAPITests(unittest.TestCase):
 
         application = response.json()["application"]
 
-        self.assertEqual(application["status"], "draft")
+        self.assertEqual(application["status"], "pending")
         self.assertEqual(application["court_listed"], "yes")
         self.assertEqual(application["state_code"], "CA")
 

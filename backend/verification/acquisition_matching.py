@@ -89,6 +89,8 @@ def matching_evidence(record, profile):
 def find_acquisition_candidates(
     profile,
     source_path=SOURCE,
+    *,
+    include_last_name=False,
 ):
     """Return private candidates, never professional approval."""
 
@@ -138,7 +140,23 @@ def find_acquisition_candidates(
 
         evidence = matching_evidence(record, profile)
 
-        if evidence:
+        last_name = normalize_name(profile.get("last_name"))
+
+        same_county = (
+            normalize_name(record.get("county"))
+            == normalize_name(profile.get("county"))
+        )
+
+        last_name_match = (
+            include_last_name
+            and same_county
+            and last_name
+            and normalize_name(record.get("name")).endswith(
+                " " + last_name
+            )
+        )
+
+        if evidence or last_name_match:
             candidates.append({
                 **record,
                 "state_code": "CA",
@@ -146,3 +164,31 @@ def find_acquisition_candidates(
             })
 
     return candidates
+
+
+def exact_court_match(record, profile):
+    """Confirm only when all court listing identity fields match."""
+
+    name = normalize_name(
+        f"{profile.get('first_name') or ''} "
+        f"{profile.get('middle_name') or ''} "
+        f"{profile.get('last_name') or ''}"
+    )
+
+    email = normalize_email(record.get("email"))
+    phone = normalize_phone(record.get("phone"))
+    county = normalize_name(record.get("county"))
+    state = record.get("state_code")
+
+    return bool(
+        name
+        and name == normalize_name(record.get("name"))
+        and email
+        and email == normalize_email(profile.get("account_email"))
+        and phone
+        and phone == normalize_phone(profile.get("phone"))
+        and county
+        and county == normalize_name(profile.get("county"))
+        and state
+        and state == profile.get("state_code")
+    )

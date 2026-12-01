@@ -1,3 +1,5 @@
+import { fetchCourtMatch } from '../api/verification'
+import type { CourtMatch } from '../api/verification'
 import VerificationDecision from './VerificationDecision'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -19,7 +21,6 @@ import ProfilePhoto from './ProfilePhoto'
 import PreferredLocations from './PreferredLocations'
 import type { PreferredLocation } from '../types/preferredLocation'
 import PublicationActions from './PublicationActions'
-import ProfessionalVerification from './ProfessionalVerification'
 import CredentialDocuments from './CredentialDocuments'
 import { useVerification } from './useVerification'
 import { isUnanswered, profileSnapshot } from './profileSnapshot'
@@ -28,6 +29,8 @@ import './RegistrationForm.css'
 export default function RegistrationForm() {
   const [values, setValues] = useState<Profile>({})
   const verification = useVerification()
+  const [courtMatch, setCourtMatch] = useState<CourtMatch | null>(null)
+  const [courtMatchError, setCourtMatchError] = useState('')
   const [locations, setLocations] = useState<PreferredLocation[]>([])
   const [counties, setCounties] = useState<County[]>([])
   const [states, setStates] = useState<State[]>([])
@@ -124,6 +127,25 @@ export default function RegistrationForm() {
     return () => { active = false }
   }, [])
 
+  useEffect(() => {
+    if (!profileSaved || dirty || busy || loading) return
+
+    let active = true
+
+    setCourtMatch(null)
+    setCourtMatchError('')
+
+    fetchCourtMatch()
+      .then(result => {
+        if (active) setCourtMatch(result)
+      })
+      .catch((err: Error) => {
+        if (active) setCourtMatchError(err.message)
+      })
+
+    return () => { active = false }
+  }, [profileSaved, savedSnapshot, dirty, busy, loading])
+
   const stateCode = String(values.state_code ?? '')
 
   useEffect(() => {
@@ -146,6 +168,57 @@ export default function RegistrationForm() {
     String(values.county ?? ''),
     ...String(values.service_counties ?? '').split(','),
   ].map((name) => name.trim()).filter(Boolean))]
+
+  useEffect(() => {
+    const url = verification.selection.courtDirectoryUrl.trim()
+
+    if (!profileSaved || dirty || busy ||
+        verification.loading || verification.saving ||
+        verification.submitting || !verification.editable ||
+        verification.selection.courtListed !== 'yes' ||
+        !url ||
+        url === verification.application?.court_directory_url) return
+
+    try {
+      if (new URL(url).protocol !== 'https:') return
+    } catch {
+      return
+    }
+
+    const timer = window.setTimeout(() => {
+      void verification.save(stateCode)
+    }, 1000)
+
+    return () => window.clearTimeout(timer)
+  }, [
+    verification.selection.courtDirectoryUrl,
+    verification.application?.court_directory_url,
+    profileSaved, dirty, busy, stateCode,
+  ])
+
+  useEffect(() => {
+    if (
+      !profileSaved || dirty || busy ||
+      verification.loading || verification.saving ||
+      !verification.editable ||
+      verification.application ||
+      courtMatch?.status !== 'exact_match' ||
+      !courtMatch.source_url
+    ) return
+
+    void verification.save(stateCode, {
+      courtListed: 'yes',
+      courtDirectoryUrl: courtMatch.source_url,
+    })
+  }, [
+    courtMatch,
+    profileSaved,
+    dirty,
+    busy,
+    verification.loading,
+    verification.application,
+    stateCode,
+  ])
 
   function update(field: string, value: ProfileValue) {
     setValues((previous) => ({
@@ -542,21 +615,69 @@ export default function RegistrationForm() {
       <details>
         <summary>Professional Verification</summary>
 
+        {courtMatchError && <p role="alert">{courtMatchError}</p>}
+
+        {verification.application?.court_confirmed ? (
+          <p role="status">✓ Official court listing confirmed</p>
+        ) : courtMatch?.status === 'exact_match' ? (
+          <p role="status">Official court listing found.</p>
+        ) : null}
+
+        {courtMatch?.status === 'candidates_found' && (
+          <div>
+            <p>Possible court directory matches:</p>
+            {courtMatch.candidates.map(candidate => (
+              <p key={candidate.supervisor_id}>
+                {candidate.name} — {candidate.county}
+              </p>
+            ))}
+          </div>
+        )}
+
+        {courtMatch?.status === 'not_found' && (
+          <p>No matching court listing found.</p>
+        )}
+
         {verification.loading ? (
           <p>Loading professional verification...</p>
         ) : (
           <>
-            <ProfessionalVerification
-              value={verification.selection}
-              stateCode={stateCode}
-              onChange={verification.updateSelection}
-              disabled={
-                verification.saving ||
-                verification.submitting ||
-                !verification.editable ||
-                busy
-              }
-            />
+            {profileSaved &&
+              !dirty &&
+              courtMatch &&
+              courtMatch.status !== 'exact_match' &&
+              verification.editable && (
+                <fieldset disabled={verification.saving || busy}>
+                  <legend>Professional Verification</legend>
+
+                  <label>
+                    Official court directory URL
+                    <input
+                      type="url"
+                      placeholder="https://"
+                      value={verification.selection.courtDirectoryUrl}
+                      onChange={event => verification.updateSelection({
+                        courtListed: 'yes',
+                        courtDirectoryUrl: event.target.value,
+                      })}
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = {
+                        courtListed: 'no' as const,
+                        courtDirectoryUrl: '',
+                      }
+                      verification.updateSelection(next)
+                      void verification.save(stateCode, next)
+                    }}
+                  >
+                    Provide Credential Documents
+                  </button>
+                </fieldset>
+              )}
 
             {verification.application && (
               <p>
@@ -572,24 +693,6 @@ export default function RegistrationForm() {
                   selected registration state.
                 </p>
               )}
-
-            {verification.editable && (
-              <button
-                type="button"
-                disabled={
-                  verification.saving ||
-                  verification.submitting ||
-                  busy ||
-                  !stateCode ||
-                  !verification.selection.courtListed
-                }
-                onClick={() => verification.save(stateCode)}
-              >
-                {verification.saving
-                  ? 'Saving verification...'
-                  : 'Save Verification Selection'}
-              </button>
-            )}
 
             {verification.message && (
               <p role="status">{verification.message}</p>

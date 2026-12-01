@@ -17,6 +17,7 @@ export interface VerificationPayload {
 export interface VerificationApplication
   extends VerificationPayload {
   status: VerificationStatus
+  court_confirmed?: boolean | number
   submitted_at: string | null
   approved_at: string | null
   expires_at: string | null
@@ -82,4 +83,31 @@ export async function submitVerification(): Promise<VerificationResponse> {
   }
 
   return data
+}
+
+export interface CourtMatch {
+  status:
+    | 'profile_required'
+    | 'exact_match'
+    | 'candidates_found'
+    | 'not_found'
+  source_url?: string
+  candidates: {
+    supervisor_id: number
+    name: string
+    county: string
+  }[]
+}
+
+export async function fetchCourtMatch(): Promise<CourtMatch> {
+  const response = await fetch('/api/verification/court-match', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  })
+
+  if (!response.ok) {
+    throw new Error('Unable to search court directories.')
+  }
+
+  return response.json()
 }

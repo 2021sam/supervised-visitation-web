@@ -66,6 +66,16 @@ def get_application(email, database_path=DATABASE_PATH):
                 submitted_at,
                 approved_at,
                 expires_at,
+                EXISTS (
+                    SELECT 1
+                    FROM verification_court_evidence e
+                    WHERE e.verification_id =
+                        provider_verifications.verification_id
+                      AND e.submission_revision =
+                        provider_verifications.submission_revision
+                      AND e.confirmed_at >=
+                        provider_verifications.submitted_at
+                ) AS court_confirmed,
                 CASE
                     WHEN status IN (
                         'additional_information_required',

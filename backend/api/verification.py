@@ -17,6 +17,7 @@ from backend.verification.applications import (
 )
 
 
+from backend.verification.automatic_confirmation import confirm_saved_directory
 from backend.verification.submission import submit_application
 from backend.verification.submission_notification import (
     notify_saved_submission,
@@ -52,6 +53,7 @@ def update_application(
     values: dict,
     request: Request,
     response: Response,
+    background_tasks: BackgroundTasks,
 ):
     response.headers["Cache-Control"] = "no-store"
 
@@ -83,6 +85,8 @@ def update_application(
             detail="Select a valid state.",
         )
 
+    previous = get_application(email)
+
     try:
         application = save_application(
             email,
@@ -95,6 +99,35 @@ def update_application(
             status_code=422,
             detail=str(exc),
         ) from exc
+
+    saved_url = application.get("court_directory_url")
+    previous_url = (previous or {}).get("court_directory_url")
+
+    if (
+        saved_url
+        and saved_url != previous_url
+        and application["status"] in (
+            "draft", "additional_information_required"
+        )
+    ):
+        try:
+            application = submit_application(email)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=str(exc),
+            ) from exc
+
+        background_tasks.add_task(
+            notify_saved_submission,
+            email,
+        )
+
+        background_tasks.add_task(
+            confirm_saved_directory,
+            email,
+            saved_url,
+        )
 
     return {
         "application": application,
@@ -129,3 +162,15 @@ def submit_verification(
     return {
         "application": application,
     }
+
+
+@router.get("/court-match")
+def read_court_match(request: Request, response: Response):
+    from backend.verification.automatic_matching import (
+        search_saved_profile,
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+    email = require_verified_email(request)
+
+    return search_saved_profile(email)
