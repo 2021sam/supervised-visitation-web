@@ -13,7 +13,6 @@ export type ProfilePayload = Record<
 export interface RegistrationResponse {
   account_email: string
   profile: ProfilePayload | null
-  prefill?: Profile | null
   publication_success?: boolean | null
 }
 

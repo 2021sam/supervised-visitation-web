@@ -34,21 +34,25 @@ def publish_action(
                 registration_path=registration_path,
             )
         except Exception:
-            with closing(connect(registration_path)) as db, db:
-                db.execute("""
-                    UPDATE registrations
-                    SET status = ?,
-                        updated_at = ?,
-                        deleted_at = ?,
-                        last_published_at = ?
-                    WHERE account_email = ?
-                """, (
-                    previous["status"],
-                    previous["updated_at"],
-                    previous["deleted_at"],
-                    previous["last_published_at"],
-                    email,
-                ))
+            # Failed publication may be rolled back.
+            # Provider removal decisions must never be reversed
+            # merely because the directory refresh failed.
+            if action == "publish":
+                with closing(connect(registration_path)) as db, db:
+                    db.execute("""
+                        UPDATE registrations
+                        SET status = ?,
+                            updated_at = ?,
+                            deleted_at = ?,
+                            last_published_at = ?
+                        WHERE account_email = ?
+                    """, (
+                        previous["status"],
+                        previous["updated_at"],
+                        previous["deleted_at"],
+                        previous["last_published_at"],
+                        email,
+                    ))
             raise
 
         if action == "publish":

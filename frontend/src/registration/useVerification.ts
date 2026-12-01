@@ -1,0 +1,164 @@
+import { useEffect, useState } from 'react'
+import {
+  fetchVerification,
+  saveVerification,
+  submitVerification,
+} from '../api/verification'
+import type {
+  VerificationApplication,
+} from '../api/verification'
+import type {
+  VerificationSelection,
+} from './ProfessionalVerification'
+
+export function useVerification() {
+  const [selection, setSelection] =
+    useState<VerificationSelection>({
+      courtListed: '',
+      courtDirectoryUrl: '',
+    })
+
+  const [application, setApplication] =
+    useState<VerificationApplication | null>(null)
+
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    let active = true
+
+    fetchVerification()
+      .then(({ application }) => {
+        if (!active) return
+
+        setApplication(application)
+
+        if (application) {
+          setSelection({
+            courtListed: application.court_listed,
+            courtDirectoryUrl:
+              application.court_directory_url ?? '',
+          })
+        }
+      })
+      .catch((err: Error) => {
+        if (active) setError(err.message)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => { active = false }
+  }, [])
+
+  function updateSelection(next: VerificationSelection) {
+    setSelection(next)
+    setMessage('')
+    setError('')
+  }
+
+  async function save(stateCode: string) {
+    if (loading || saving || submitting) return
+
+    if (!selection.courtListed) {
+      setError('Please select a verification pathway.')
+      return
+    }
+
+    setSaving(true)
+    setError('')
+    setMessage('')
+
+    try {
+      const result = await saveVerification({
+        court_listed: selection.courtListed,
+        state_code: stateCode,
+        court_directory_url:
+          selection.courtDirectoryUrl.trim() || null,
+      })
+
+      setApplication(result.application)
+
+      if (result.application) {
+        setSelection({
+          courtListed: result.application.court_listed,
+          courtDirectoryUrl:
+            result.application.court_directory_url ?? '',
+        })
+      }
+
+      setMessage('Your verification selection has been saved.')
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function submit(stateCode: string) {
+    if (loading || saving || submitting) return
+
+    if (!application) {
+      setError('Save your verification selection first.')
+      return
+    }
+
+    if (
+      application.status !== 'draft' &&
+      application.status !== 'additional_information_required'
+    ) {
+      setError('This verification application cannot be submitted.')
+      return
+    }
+
+    if (
+      application.state_code !== stateCode ||
+      application.court_listed !== selection.courtListed ||
+      (application.court_directory_url ?? '') !==
+        selection.courtDirectoryUrl.trim()
+    ) {
+      setError('Save your current verification selection first.')
+      return
+    }
+
+    setSubmitting(true)
+    setError('')
+    setMessage('')
+
+    try {
+      const result = await submitVerification()
+
+      setApplication(result.application)
+
+      setMessage(
+        'Your application has been submitted for professional review.',
+      )
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const editable =
+    !application ||
+    application.status === 'draft' ||
+    application.status === 'additional_information_required'
+
+  return {
+    selection,
+    updateSelection,
+    application,
+    loading,
+    saving,
+    submitting,
+    editable,
+    error,
+    message,
+    save,
+    submit,
+  }
+}

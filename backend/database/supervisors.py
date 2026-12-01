@@ -1,6 +1,7 @@
 """Read supervisor listings from the directory database."""
 
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from backend.publication.schema import PUBLIC_COLUMNS
@@ -36,7 +37,7 @@ def list_supervisors(state_code=None, county=None):
         FROM supervisors s
         JOIN supervisor_courts c
             ON c.supervisor_id = s.supervisor_id
-        WHERE 1 = 1
+        WHERE s.supervisor_id < 0
     """
 
     parameters = []
@@ -51,9 +52,9 @@ def list_supervisors(state_code=None, county=None):
 
     query += " ORDER BY s.name COLLATE NOCASE, s.supervisor_id"
 
-    with sqlite3.connect(
+    with closing(sqlite3.connect(
         DATABASE.as_uri() + "?mode=ro", uri=True
-    ) as connection:
+    )) as connection:
         connection.row_factory = sqlite3.Row
         supervisors = [
             dict(row)

@@ -18,10 +18,14 @@ import ProfilePhoto from './ProfilePhoto'
 import PreferredLocations from './PreferredLocations'
 import type { PreferredLocation } from '../types/preferredLocation'
 import PublicationActions from './PublicationActions'
+import ProfessionalVerification from './ProfessionalVerification'
+import CredentialDocuments from './CredentialDocuments'
+import { useVerification } from './useVerification'
 import './RegistrationForm.css'
 
 export default function RegistrationForm() {
   const [values, setValues] = useState<Profile>({})
+  const verification = useVerification()
   const [locations, setLocations] = useState<PreferredLocation[]>([])
   const [counties, setCounties] = useState<County[]>([])
   const [states, setStates] = useState<State[]>([])
@@ -30,7 +34,6 @@ export default function RegistrationForm() {
   const [profileStatus, setProfileStatus] = useState('hidden')
   const [dirty, setDirty] = useState(false)
   const [accountEmail, setAccountEmail] = useState('')
-  const [matchedName, setMatchedName] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -51,7 +54,7 @@ export default function RegistrationForm() {
       .then((data) => {
         if (!active) return
 
-        const source = (data.profile ?? data.prefill ?? {}) as Profile
+        const source = (data.profile ?? {}) as Profile
         const initial: Profile = {}
 
         for (const [field] of [
@@ -97,7 +100,6 @@ export default function RegistrationForm() {
         setProfileSaved(data.profile !== null)
         setProfileStatus(String(data.profile?.status ?? 'hidden'))
         setAccountEmail(data.account_email)
-        setMatchedName(String(data.prefill?.name ?? ''))
       })
       .catch((err: Error) => {
         if (active) setError(err.message)
@@ -219,6 +221,80 @@ export default function RegistrationForm() {
 
   return (
     <form className="registration-form" onSubmit={handleSave}>
+      {verification.loading ? (
+        <p>Loading professional verification...</p>
+      ) : (
+        <>
+          <ProfessionalVerification
+            value={verification.selection}
+            stateCode={stateCode}
+            onChange={verification.updateSelection}
+            disabled={
+              verification.saving ||
+              verification.submitting ||
+              !verification.editable ||
+              busy
+            }
+          />
+
+          {verification.application && (
+            <p>
+              Verification status:{' '}
+              {verification.application.status.replaceAll('_', ' ')}
+            </p>
+          )}
+
+          {verification.application &&
+            verification.application.state_code !== stateCode && (
+              <p role="alert">
+                Your verification state differs from your
+                selected registration state.
+              </p>
+            )}
+
+          {verification.editable && (
+            <button
+              type="button"
+              disabled={
+                verification.saving ||
+                verification.submitting ||
+                busy ||
+                !stateCode ||
+                !verification.selection.courtListed
+              }
+              onClick={() => verification.save(stateCode)}
+            >
+              {verification.saving
+                ? 'Saving verification...'
+                : 'Save Verification Selection'}
+            </button>
+          )}
+
+          {verification.message && (
+            <p role="status">{verification.message}</p>
+          )}
+
+          {verification.error && (
+            <p role="alert">{verification.error}</p>
+          )}
+        </>
+      )}
+
+      {!verification.loading &&
+        verification.selection.courtListed === 'no' &&
+        verification.application?.court_listed === 'no' &&
+        verification.application.state_code === 'CA' &&
+        stateCode === 'CA' && (
+          <CredentialDocuments
+            disabled={
+              !verification.editable ||
+              verification.saving ||
+              verification.submitting ||
+              busy
+            }
+          />
+        )}
+
       <h2>Provider registration</h2>
 
       <ProfilePhoto
@@ -226,10 +302,6 @@ export default function RegistrationForm() {
         profileSaved={profileSaved}
         onChange={setPhoto}
       />
-
-      {matchedName && (
-        <p>Existing directory listing found: {matchedName}</p>
-      )}
 
       <fieldset className="registration-required">
         <legend>Required information</legend>
@@ -443,9 +515,66 @@ export default function RegistrationForm() {
         ))}
       </details>
 
-      <button type="submit" disabled={busy}>
+      <button type="submit" disabled={busy || verification.submitting}>
         {busy ? 'Saving...' : 'Save Profile'}
       </button>
+
+      {profileSaved &&
+        verification.application &&
+        verification.editable && (
+          <fieldset>
+            <legend>Submit for Professional Verification</legend>
+
+            <p>
+              Submit your application for professional review
+              once your profile and verification requirements
+              are complete.
+            </p>
+
+            {dirty && (
+              <p>Save your profile changes before submitting.</p>
+            )}
+
+            <button
+              type="button"
+              disabled={
+                busy ||
+                dirty ||
+                verification.loading ||
+                verification.saving ||
+                verification.submitting ||
+                verification.application.state_code !== stateCode ||
+                verification.application.court_listed !==
+                  verification.selection.courtListed ||
+                (verification.application.court_directory_url ?? '') !==
+                  verification.selection.courtDirectoryUrl.trim()
+              }
+              onClick={() => verification.submit(stateCode)}
+            >
+              {verification.submitting
+                ? 'Submitting application...'
+                : 'Submit for Professional Verification'}
+            </button>
+
+            <p>
+              Submission does not constitute approval
+              or authorization to publish your listing.
+            </p>
+          </fieldset>
+        )}
+
+      {verification.application?.status === 'pending' && (
+        <fieldset>
+          <legend>Professional Verification</legend>
+          <p role="status">
+            Your application is pending professional review.
+          </p>
+          <p>
+            We will contact you if additional information
+            is required.
+          </p>
+        </fieldset>
+      )}
 
       {profileSaved && (
         <>
@@ -455,7 +584,7 @@ export default function RegistrationForm() {
 
           <PublicationActions
             status={profileStatus}
-            disabled={busy || dirty}
+            disabled={busy || dirty || verification.submitting}
             onChange={setProfileStatus}
           />
         </>

@@ -2,6 +2,10 @@
 
 from contextlib import closing
 
+from backend.verification.profile_protection import (
+    validate_profile_changes,
+)
+
 from backend.registration.database import DATABASE_PATH, connect
 from backend.registration.locations import (
     read_locations,
@@ -125,13 +129,17 @@ def save_profile(email, values, database_path=DATABASE_PATH):
         )
 
         registration = db.execute(
-            "SELECT registration_id, status FROM registrations "
+            "SELECT * FROM registrations "
             "WHERE account_email = ?",
             (email,),
         ).fetchone()
 
         if registration["status"] == "deleted":
             raise ValueError("Registration has been deleted.")
+
+        validate_profile_changes(
+            db, registration, values
+        )
 
         save_travel_rates(
             db, registration["registration_id"], rates

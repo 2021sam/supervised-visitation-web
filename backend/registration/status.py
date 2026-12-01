@@ -3,6 +3,9 @@
 from contextlib import closing
 
 from backend.registration.database import DATABASE_PATH, connect
+from backend.publication.eligibility import (
+    validate_publication_eligibility,
+)
 
 
 def validate_publication(profile):
@@ -65,6 +68,7 @@ def change_status(email, action, database_path=DATABASE_PATH):
 
         if action == "publish":
             validate_publication(profile)
+            validate_publication_eligibility(db, profile)
 
         db.execute("""
             UPDATE registrations

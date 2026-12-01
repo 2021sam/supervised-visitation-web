@@ -7,8 +7,11 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from backend.api.auth import COOKIE_NAME, require_same_origin
 from backend.auth.sessions import get_session_email
 from backend.registration.profiles import get_profile, save_profile
-from backend.registration.matching import find_existing_provider
 from backend.registration.updates import update_registration
+from backend.verification.profile_protection import (
+    ProtectedProfileError,
+)
+
 
 router = APIRouter(prefix="/api/registration")
 
@@ -37,10 +40,6 @@ def read_profile(request: Request, response: Response):
     return {
         "account_email": email,
         "profile": profile,
-        "prefill": (
-            find_existing_provider(email)
-            if profile is None else None
-        ),
     }
 
 
@@ -84,6 +83,11 @@ def update_profile(
         profile, published = update_registration(
             email, lambda: save_profile(email, values)
         )
+    except ProtectedProfileError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=str(exc),
+        ) from exc
     except (ValueError, sqlite3.IntegrityError, OverflowError):
         raise HTTPException(
             status_code=422,
@@ -181,18 +185,21 @@ def profile_action(
     require_same_origin(request)
     email = require_verified_email(request)
 
-    if os.environ.get("PROFILE_PUBLICATION_ENABLED") != "1":
-        raise HTTPException(
-            status_code=503,
-            detail="Profile publication is not yet enabled.",
-        )
-
     action = values.get("action")
 
     if action not in ("publish", "hide", "delete"):
         raise HTTPException(
             status_code=422,
             detail="Invalid profile action.",
+        )
+
+    if (
+        action == "publish"
+        and os.environ.get("PROFILE_PUBLICATION_ENABLED") != "1"
+    ):
+        raise HTTPException(
+            status_code=503,
+            detail="Profile publication is not yet enabled.",
         )
 
     try:

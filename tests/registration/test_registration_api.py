@@ -15,7 +15,9 @@ from PIL import Image
 from backend.main import app
 from backend.auth.database import initialize as initialize_auth
 from backend.auth.sessions import create_session, get_session_email
-from backend.registration.database import initialize
+from backend.registration.database import initialize, connect
+from backend.verification.applications import save_application
+from contextlib import closing
 from backend.registration.profiles import get_profile, save_profile
 from backend.registration.photo_storage import save_photo
 from backend.registration.updates import update_registration
@@ -61,8 +63,6 @@ class RegistrationAPITests(unittest.TestCase):
                 partial(save_profile, database_path=self.path),
             "backend.registration.photo_storage.save_photo":
                 partial(save_photo, database_path=self.path),
-            "backend.api.registration.find_existing_provider":
-                lambda email: None,
         }
 
         for target, replacement in patches.items():
@@ -123,7 +123,381 @@ class RegistrationAPITests(unittest.TestCase):
         self.sign_in()
         self.assertEqual(self.action("publish").status_code, 503)
 
-    def test_publication_lifecycle(self):
+    def test_hide_allowed_when_publication_disabled(self):
+        self.prepare_publication_profile()
+
+        with closing(connect(self.path)) as db, db:
+            db.execute(
+                "UPDATE registrations SET status = 'active' "
+                "WHERE account_email = ?",
+                (self.email,),
+            )
+
+        response = self.action("hide")
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(
+            response.json()["profile"]["status"],
+            "hidden",
+        )
+
+    def test_delete_allowed_when_publication_disabled(self):
+        self.prepare_publication_profile()
+
+        with closing(connect(self.path)) as db, db:
+            db.execute(
+                "UPDATE registrations SET status = 'active' "
+                "WHERE account_email = ?",
+                (self.email,),
+            )
+
+        response = self.action("delete")
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(
+            response.json()["profile"]["status"],
+            "deleted",
+        )
+
+    def test_hide_requires_authentication(self):
+        self.assertEqual(self.action("hide").status_code, 401)
+
+    def test_delete_requires_authentication(self):
+        self.assertEqual(self.action("delete").status_code, 401)
+
+    def test_invalid_action_when_publication_disabled(self):
+        self.sign_in()
+
+        self.assertEqual(
+            self.action("invalid").status_code,
+            422,
+        )
+
+    def test_publish_remains_blocked_after_hide(self):
+        self.prepare_publication_profile()
+
+        response = self.action("hide")
+        self.assertEqual(response.status_code, 200, response.text)
+
+        response = self.action("publish")
+        self.assertEqual(response.status_code, 503)
+
+        self.assertEqual(
+            self.read().json()["profile"]["status"],
+            "hidden",
+        )
+
+    def test_hide_preserved_after_rebuild_failure(self):
+        self.prepare_publication_profile()
+
+        with closing(connect(self.path)) as db, db:
+            db.execute(
+                "UPDATE registrations SET status = 'active' "
+                "WHERE account_email = ?",
+                (self.email,),
+            )
+
+        with patch(
+            "backend.registration.publication._rebuild_directory",
+            side_effect=RuntimeError("Simulated rebuild failure"),
+        ) as rebuild:
+            response = self.action("hide")
+
+        self.assertEqual(response.status_code, 503)
+        rebuild.assert_called_once()
+
+        with closing(connect(self.path)) as db:
+            row = db.execute(
+                "SELECT status FROM registrations "
+                "WHERE account_email = ?",
+                (self.email,),
+            ).fetchone()
+
+        self.assertEqual(row["status"], "hidden")
+
+    def test_delete_preserved_after_rebuild_failure(self):
+        self.prepare_publication_profile()
+
+        with closing(connect(self.path)) as db, db:
+            db.execute(
+                "UPDATE registrations SET status = 'active' "
+                "WHERE account_email = ?",
+                (self.email,),
+            )
+
+        with patch(
+            "backend.registration.publication._rebuild_directory",
+            side_effect=RuntimeError("Simulated rebuild failure"),
+        ) as rebuild:
+            response = self.action("delete")
+
+        self.assertEqual(response.status_code, 503)
+        rebuild.assert_called_once()
+
+        with closing(connect(self.path)) as db:
+            row = db.execute(
+                "SELECT status, deleted_at FROM registrations "
+                "WHERE account_email = ?",
+                (self.email,),
+            ).fetchone()
+
+        self.assertEqual(row["status"], "deleted")
+        self.assertIsNotNone(row["deleted_at"])
+
+    def test_failed_publish_restores_previous_status(self):
+        self.prepare_publication_profile()
+
+        with closing(connect(self.path)) as db, db:
+            db.execute(
+                "UPDATE registrations SET status = 'hidden' "
+                "WHERE account_email = ?",
+                (self.email,),
+            )
+
+            before = dict(db.execute(
+                "SELECT status, updated_at, deleted_at, "
+                "last_published_at FROM registrations "
+                "WHERE account_email = ?",
+                (self.email,),
+            ).fetchone())
+
+        with patch.dict(
+            os.environ,
+            {"PROFILE_PUBLICATION_ENABLED": "1"},
+        ), patch(
+            "backend.registration.status.validate_publication_eligibility",
+            return_value=None,
+        ), patch(
+            "backend.registration.publication._rebuild_directory",
+            side_effect=RuntimeError("Simulated rebuild failure"),
+        ) as rebuild:
+            response = self.action("publish")
+
+        self.assertEqual(response.status_code, 503)
+        rebuild.assert_called_once()
+
+        with closing(connect(self.path)) as db:
+            after = dict(db.execute(
+                "SELECT status, updated_at, deleted_at, "
+                "last_published_at FROM registrations "
+                "WHERE account_email = ?",
+                (self.email,),
+            ).fetchone())
+
+        self.assertEqual(after, before)
+
+    def prepare_publication_profile(self):
+        self.sign_in()
+
+        response = self.save({
+            "first_name": "Test",
+            "last_name": "Provider",
+            "provider_type": "individual",
+            "phone": "9255550100",
+            "zip_code": "94506",
+            "state_code": "CA",
+            "county": "Contra Costa",
+        })
+
+        self.assertEqual(response.status_code, 200)
+
+    def assert_publication_blocked(self, expected_error):
+        before = self.read().json()["profile"]
+
+        with patch.dict(os.environ, {
+            "PROFILE_PUBLICATION_ENABLED": "1",
+        }):
+            with patch(
+                "backend.registration.publication._rebuild_directory"
+            ) as rebuild:
+                response = self.action("publish")
+
+                self.assertEqual(
+                    response.status_code, 422, response.text
+                )
+                self.assertIn(
+                    expected_error,
+                    response.json()["detail"],
+                )
+
+                rebuild.assert_not_called()
+
+        self.assertEqual(
+            self.read().json()["profile"],
+            before,
+        )
+
+    def test_publication_without_verification_blocked(self):
+        self.prepare_publication_profile()
+
+        self.assert_publication_blocked(
+            "Professional verification is required"
+        )
+
+    def test_unapproved_publication_blocked(self):
+        self.prepare_publication_profile()
+
+        save_application(
+            self.email,
+            "yes",
+            "CA",
+            database_path=self.path,
+        )
+
+        for status in (
+            "draft",
+            "pending",
+            "additional_information_required",
+            "rejected",
+            "revoked",
+        ):
+            with self.subTest(status=status):
+                with closing(connect(self.path)) as db, db:
+                    db.execute("""
+                        UPDATE provider_verifications
+                        SET status = ?
+                        WHERE account_email = ?
+                    """, (status, self.email))
+
+                self.assert_publication_blocked(
+                    "Professional verification approval is required"
+                )
+
+    def test_expired_publication_blocked(self):
+        self.prepare_publication_profile()
+
+        save_application(
+            self.email,
+            "yes",
+            "CA",
+            database_path=self.path,
+        )
+
+        with closing(connect(self.path)) as db, db:
+            db.execute("""
+                UPDATE provider_verifications
+                SET status = 'approved',
+                    submission_revision = 1,
+                    approved_at = CURRENT_TIMESTAMP,
+                    expires_at = '2000-01-01 00:00:00',
+                    verification_method = 'court_directory'
+                WHERE account_email = ?
+            """, (self.email,))
+
+        self.assert_publication_blocked(
+            "Professional verification has expired"
+        )
+
+    def test_publication_without_approval_evidence_blocked(self):
+        self.prepare_publication_profile()
+
+        save_application(
+            self.email,
+            "yes",
+            "CA",
+            database_path=self.path,
+        )
+
+        with closing(connect(self.path)) as db, db:
+            db.execute("""
+                UPDATE provider_verifications
+                SET status = 'approved',
+                    submission_revision = 1,
+                    approved_at = CURRENT_TIMESTAMP,
+                    verification_method = 'court_directory'
+                WHERE account_email = ?
+            """, (self.email,))
+
+        self.assert_publication_blocked(
+            "Professional verification approval evidence is missing"
+        )
+
+    def test_legacy_terms_do_not_authorize_publication(self):
+        self.prepare_publication_profile()
+
+        with closing(connect(self.path)) as db, db:
+            db.execute("""
+                UPDATE registrations
+                SET terms_accepted = 1,
+                    terms_accepted_at = CURRENT_TIMESTAMP
+                WHERE account_email = ?
+            """, (self.email,))
+
+        self.assert_publication_blocked(
+            "Professional verification is required"
+        )
+
+    def test_hide_and_delete_without_verification(self):
+        self.prepare_publication_profile()
+
+        with closing(connect(self.path)) as db, db:
+            db.execute("""
+                UPDATE registrations
+                SET status = 'active'
+                WHERE account_email = ?
+            """, (self.email,))
+
+        with patch.dict(os.environ, {
+            "PROFILE_PUBLICATION_ENABLED": "1",
+        }):
+            with patch(
+                "backend.registration.status."
+                "validate_publication_eligibility"
+            ) as eligibility:
+                for action, status in (
+                    ("hide", "hidden"),
+                    ("delete", "deleted"),
+                ):
+                    response = self.action(action)
+
+                    self.assertEqual(
+                        response.status_code, 200, response.text
+                    )
+                    self.assertEqual(
+                        response.json()["profile"]["status"],
+                        status,
+                    )
+
+                eligibility.assert_not_called()
+
+    def test_direct_status_change_cannot_bypass_verification(self):
+        from backend.registration.status import change_status
+        from backend.publication.eligibility import (
+            PublicationEligibilityError,
+        )
+
+        self.prepare_publication_profile()
+
+        before = self.read().json()["profile"]
+
+        with self.assertRaisesRegex(
+            PublicationEligibilityError,
+            "Professional verification is required",
+        ):
+            change_status(
+                self.email,
+                "publish",
+                database_path=self.path,
+            )
+
+        self.assertEqual(
+            self.read().json()["profile"],
+            before,
+        )
+
+    @patch(
+        "backend.registration.status."
+        "validate_publication_eligibility",
+        return_value=None,
+    )
+    @patch(
+        "backend.publication.registrations."
+        "validate_publication_eligibility",
+        return_value=None,
+    )
+    def test_publication_lifecycle(
+        self, rebuild_eligibility, eligibility
+    ):
         self.sign_in()
 
         response = self.save({
@@ -168,9 +542,54 @@ class RegistrationAPITests(unittest.TestCase):
                 self.action("publish").status_code, 422
             )
 
+        self.assertEqual(eligibility.call_count, 2)
+        self.assertGreaterEqual(
+            rebuild_eligibility.call_count, 2
+        )
+
     def test_new_profile(self):
         self.sign_in()
-        self.assertIsNone(self.read().json()["profile"])
+        response = self.read()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "account_email": self.email,
+            "profile": None,
+        })
+
+    def test_acquisition_information_not_disclosed(self):
+        self.sign_in()
+
+        with patch(
+            "backend.registration.matching.find_existing_provider",
+            return_value={
+                "name": "Acquired Provider",
+                "phone": "9255550199",
+            },
+        ) as matching:
+            response = self.read()
+
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("prefill", response.json())
+            self.assertNotIn("Acquired Provider", response.text)
+            matching.assert_not_called()
+
+    def test_saved_profile_response_contains_no_prefill(self):
+        self.sign_in()
+        self.assertEqual(
+            self.save({"first_name": "Registered"}).status_code,
+            200,
+        )
+
+        response = self.read()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            set(response.json()),
+            {"account_email", "profile"},
+        )
+        self.assertEqual(
+            response.json()["profile"]["first_name"],
+            "Registered",
+        )
 
     def test_create_profile(self):
         self.sign_in()
@@ -221,6 +640,110 @@ class RegistrationAPITests(unittest.TestCase):
             json={"first_name": "Test"},
         )
         self.assertEqual(response.status_code, 403)
+
+    def prepare_protected_profile(self, status):
+        self.sign_in()
+
+        response = self.save({
+            "first_name": "Original",
+            "last_name": "Provider",
+            "state_code": "CA",
+            "phone": "9255550100",
+            "email": self.email,
+        })
+
+        self.assertEqual(response.status_code, 200)
+
+        save_application(
+            self.email,
+            "yes",
+            "CA",
+            database_path=self.path,
+        )
+
+        with closing(connect(self.path)) as db, db:
+            db.execute("""
+                UPDATE provider_verifications
+                SET status = ?
+                WHERE account_email = ?
+            """, (status, self.email))
+
+    def test_pending_identity_change_rejected(self):
+        self.prepare_protected_profile("pending")
+
+        response = self.save({
+            "first_name": "Different",
+        })
+
+        self.assertEqual(response.status_code, 422)
+        self.assertIn(
+            "protected professional identity",
+            response.json()["detail"],
+        )
+
+        profile = self.read().json()["profile"]
+        self.assertEqual(profile["first_name"], "Original")
+
+    def test_approved_identity_change_rejected(self):
+        self.prepare_protected_profile("approved")
+
+        response = self.save({
+            "state_code": "OR",
+            "phone": "9255550199",
+        })
+
+        self.assertEqual(response.status_code, 422)
+
+        profile = self.read().json()["profile"]
+        self.assertEqual(profile["state_code"], "CA")
+        self.assertEqual(profile["phone"], "9255550100")
+
+    def test_approved_business_updates_allowed(self):
+        self.prepare_protected_profile("approved")
+
+        response = self.save({
+            "first_name": "Original",
+            "price_per_mile": 125,
+            "driving_hourly_rate": 5000,
+            "additional_info": "Updated services",
+        })
+
+        self.assertEqual(response.status_code, 200)
+
+        profile = self.read().json()["profile"]
+
+        self.assertEqual(profile["first_name"], "Original")
+        self.assertEqual(profile["price_per_mile"], 125)
+        self.assertEqual(profile["driving_hourly_rate"], 5000)
+        self.assertEqual(
+            profile["additional_info"],
+            "Updated services",
+        )
+
+    def test_approved_mixed_update_rolls_back(self):
+        self.prepare_protected_profile("approved")
+
+        original = self.read().json()["profile"]
+
+        response = self.save({
+            "last_name": "Different",
+            "price_per_mile": 999,
+            "additional_info": "Unauthorized mixed update",
+        })
+
+        self.assertEqual(response.status_code, 422)
+
+        current = self.read().json()["profile"]
+
+        for field in (
+            "last_name",
+            "price_per_mile",
+            "additional_info",
+        ):
+            self.assertEqual(
+                current[field],
+                original[field],
+            )
 
     def test_travel_rates(self):
         self.sign_in()
