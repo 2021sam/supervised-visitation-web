@@ -18,6 +18,8 @@ export interface VerificationApplication
   extends VerificationPayload {
   status: VerificationStatus
   court_confirmed?: boolean | number
+  court_validation_result?: string | null
+  submission_revision?: number
   submitted_at: string | null
   approved_at: string | null
   expires_at: string | null
@@ -110,4 +112,32 @@ export async function fetchCourtMatch(): Promise<CourtMatch> {
   }
 
   return response.json()
+}
+
+
+export interface CourtValidationResult {
+  status: 'processing' | 'validated' | 'rejected' | 'unable_to_verify'
+  reasons: string[]
+  url: string
+  submission_revision: number
+  timestamp: string
+}
+
+export function currentCourtValidation(
+  application: VerificationApplication | null,
+): CourtValidationResult | null {
+  if (!application?.court_validation_result) return null
+
+  try {
+    const result = JSON.parse(application.court_validation_result)
+
+    if (
+      result.url !== application.court_directory_url ||
+      result.submission_revision !== application.submission_revision
+    ) return null
+
+    return result
+  } catch {
+    return null
+  }
 }

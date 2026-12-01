@@ -29,6 +29,11 @@ def normalize_name(value):
     )
 
 
+def normalize_county(value):
+    """Normalize county names with or without the County suffix."""
+    return normalize_name(value).removesuffix(" county")
+
+
 def registration_names(profile):
     """Return acceptable registered individual or agency names."""
 
@@ -52,8 +57,9 @@ def registration_names(profile):
 def matching_evidence(record, profile):
     """Identify matching names and contact information."""
 
-    if normalize_name(record.get("name")) not in (
-        registration_names(profile)
+    if not court_name_matches(record.get("name"), profile) and (
+        normalize_name(record.get("name"))
+        not in registration_names(profile)
     ):
         return []
 
@@ -143,16 +149,16 @@ def find_acquisition_candidates(
         last_name = normalize_name(profile.get("last_name"))
 
         same_county = (
-            normalize_name(record.get("county"))
-            == normalize_name(profile.get("county"))
+            normalize_county(record.get("county"))
+            == normalize_county(profile.get("county"))
         )
 
         last_name_match = (
             include_last_name
             and same_county
             and last_name
-            and normalize_name(record.get("name")).endswith(
-                " " + last_name
+            and f" {last_name} " in (
+                " " + normalize_name(record.get("name")) + " "
             )
         )
 
@@ -166,6 +172,30 @@ def find_acquisition_candidates(
     return candidates
 
 
+def court_name_matches(listed_name, profile):
+    """Match complete name tokens in either name order."""
+
+    first = normalize_name(profile.get("first_name"))
+    middle = normalize_name(profile.get("middle_name"))
+    last = normalize_name(profile.get("last_name"))
+
+    if not first or not last or first == last:
+        return False
+
+    listed = " " + normalize_name(listed_name) + " "
+
+    for parts in (
+        (first, middle, last),
+        (last, first, middle),
+    ):
+        name = " ".join(part for part in parts if part)
+
+        if f" {name} " in listed:
+            return True
+
+    return False
+
+
 def exact_court_match(record, profile):
     """Confirm only when all court listing identity fields match."""
 
@@ -177,18 +207,18 @@ def exact_court_match(record, profile):
 
     email = normalize_email(record.get("email"))
     phone = normalize_phone(record.get("phone"))
-    county = normalize_name(record.get("county"))
+    county = normalize_county(record.get("county"))
     state = record.get("state_code")
 
     return bool(
         name
-        and name == normalize_name(record.get("name"))
+        and court_name_matches(record.get("name"), profile)
         and email
         and email == normalize_email(profile.get("account_email"))
         and phone
         and phone == normalize_phone(profile.get("phone"))
         and county
-        and county == normalize_name(profile.get("county"))
+        and county == normalize_county(profile.get("county"))
         and state
         and state == profile.get("state_code")
     )

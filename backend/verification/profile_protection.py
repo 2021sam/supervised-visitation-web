@@ -12,10 +12,8 @@ PROTECTED_FIELDS = (
 )
 
 PROTECTED_STATUSES = {
-    "pending",
     "approved",
     "revoked",
-    "additional_information_required",
 }
 
 
@@ -33,17 +31,31 @@ def validate_profile_changes(db, registration, values):
     if application is None:
         return
 
-    if application["status"] not in PROTECTED_STATUSES:
-        return
-
     changed = [
         field
-        for field in PROTECTED_FIELDS
+        for field in (
+            PROTECTED_FIELDS + ("county",)
+            if application["status"] in (
+                "pending", "additional_information_required"
+            )
+            else PROTECTED_FIELDS
+        )
         if field in values
         and values[field] != registration[field]
     ]
 
-    if changed:
+    if changed and application["status"] in (
+        "pending", "additional_information_required"
+    ):
+        db.execute("""
+            UPDATE provider_verifications
+            SET submission_revision = submission_revision + 1,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE account_email = ?
+        """, (registration["account_email"],))
+        return
+
+    if changed and application["status"] in PROTECTED_STATUSES:
         fields = ", ".join(
             field.replace("_", " ")
             for field in changed

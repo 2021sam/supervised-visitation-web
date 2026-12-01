@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 
 from backend.api.auth import COOKIE_NAME, require_same_origin
 from backend.auth.sessions import get_session_email
@@ -10,6 +10,7 @@ from backend.registration.profiles import get_profile, save_profile
 from backend.registration.updates import update_registration
 from backend.verification.profile_protection import (
     ProtectedProfileError,
+    PROTECTED_FIELDS,
 )
 
 
@@ -48,6 +49,7 @@ def update_profile(
     values: dict,
     request: Request,
     response: Response,
+    background_tasks: BackgroundTasks,
 ):
     response.headers["Cache-Control"] = "no-store"
 
@@ -93,6 +95,27 @@ def update_profile(
             status_code=422,
             detail="Invalid profile information.",
         )
+
+    if existing and any(
+        existing[field] != profile[field]
+        for field in (*PROTECTED_FIELDS, "county")
+    ):
+        from backend.verification.applications import get_application
+        from backend.verification.automatic_confirmation import confirm_saved_directory
+
+        application = get_application(email)
+
+        if (
+            application
+            and application["status"] == "pending"
+            and application["court_listed"] == "yes"
+            and application["court_directory_url"]
+        ):
+            background_tasks.add_task(
+                confirm_saved_directory,
+                email,
+                application["court_directory_url"],
+            )
 
     return {
         "account_email": email,

@@ -84,13 +84,13 @@ class ProfileProtectionTests(unittest.TestCase):
             "Updated",
         )
 
-    def test_pending_protects_identity_fields(self):
+    def test_pending_allows_identity_changes(self):
         self.set_status("pending")
 
         changes = {
             "first_name": "Different",
             "middle_name": "Different",
-            "last_name": "Different",
+            "last_name": "DifferentLast",
             "provider_type": "agency",
             "business_name": "Different Business",
             "state_code": "OR",
@@ -100,13 +100,27 @@ class ProfileProtectionTests(unittest.TestCase):
 
         for field, value in changes.items():
             with self.subTest(field=field):
-                with self.assertRaises(ProtectedProfileError):
-                    self.save({field: value})
+                self.save({field: value})
 
                 self.assertEqual(
                     self.profile()[field],
-                    self.original[field],
+                    value,
                 )
+
+    def test_identical_first_and_last_names_rejected(self):
+        for last_name in ("Mary", "MARY", " mary "):
+            with self.subTest(last_name=last_name):
+                with self.assertRaisesRegex(
+                    ValueError,
+                    "First name and last name must be different.",
+                ):
+                    self.save({
+                        "first_name": "Mary",
+                        "last_name": last_name,
+                    })
+
+        self.assertEqual(self.profile()["first_name"], "Original")
+        self.assertEqual(self.profile()["last_name"], "Provider")
 
     def test_approved_protects_identity(self):
         self.set_status("approved")
@@ -114,11 +128,11 @@ class ProfileProtectionTests(unittest.TestCase):
         with self.assertRaises(ProtectedProfileError):
             self.save({"last_name": "Different"})
 
-    def test_additional_information_protects_identity(self):
+    def test_additional_information_allows_identity(self):
         self.set_status("additional_information_required")
 
-        with self.assertRaises(ProtectedProfileError):
-            self.save({"first_name": "Different"})
+        self.save({"first_name": "Different"})
+        self.assertEqual(self.profile()["first_name"], "Different")
 
     def test_unchanged_identity_allowed(self):
         self.set_status("approved")

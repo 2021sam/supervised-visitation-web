@@ -83,3 +83,26 @@ def migrate_approval_history(db):
 
     if db.execute("PRAGMA foreign_key_check").fetchone():
         raise RuntimeError("Approval migration integrity check failed.")
+
+
+
+def migrate_court_validation_result(db):
+    """Persist automatic court directory validation results."""
+
+    columns = {
+        row[1]
+        for row in db.execute(
+            "PRAGMA table_info(provider_verifications)"
+        )
+    }
+
+    if not columns:
+        raise RuntimeError(
+            "Verification table not initialized."
+        )
+
+    if "court_validation_result" not in columns:
+        db.execute("""
+            ALTER TABLE provider_verifications
+            ADD COLUMN court_validation_result TEXT
+        """)

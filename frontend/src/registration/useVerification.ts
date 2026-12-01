@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   fetchVerification,
+  currentCourtValidation,
   saveVerification,
   submitVerification,
 } from '../api/verification'
@@ -21,6 +22,10 @@ export function useVerification() {
   const [application, setApplication] =
     useState<VerificationApplication | null>(null)
 
+  const validationResult = currentCourtValidation(application)
+
+  const [refreshVersion, setRefreshVersion] = useState(0)
+  const [processing, setProcessing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -58,15 +63,23 @@ export function useVerification() {
     if (
       !application?.court_directory_url ||
       application.court_confirmed ||
+      (validationResult && validationResult.status !== 'processing') ||
       application.court_listed !== 'yes' ||
       !['draft', 'pending'].includes(application.status)
-    ) return
+    ) {
+      setProcessing(false)
+      return
+    }
 
+    setProcessing(true)
     let active = true
     let attempts = 0
 
     const timer = window.setInterval(async () => {
-      if (++attempts >= 65) window.clearInterval(timer)
+      if (++attempts >= 65) {
+        window.clearInterval(timer)
+        setProcessing(false)
+      }
 
       try {
         const result = await fetchVerification()
@@ -87,7 +100,20 @@ export function useVerification() {
     application?.court_confirmed,
     application?.court_listed,
     application?.status,
+    refreshVersion,
+    application?.submission_revision,
+    validationResult?.status,
   ])
+
+  async function refresh() {
+    try {
+      const result = await fetchVerification()
+      setApplication(result.application)
+      setRefreshVersion(value => value + 1)
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
 
   function updateSelection(next: VerificationSelection) {
     setSelection(next)
@@ -186,6 +212,9 @@ export function useVerification() {
   return {
     selection,
     updateSelection,
+    refresh,
+    processing,
+    validationResult,
     application,
     loading,
     saving,

@@ -2,6 +2,8 @@
 
 from contextlib import closing
 
+from backend.verification.acquisition_matching import normalize_name
+
 from backend.verification.profile_protection import (
     validate_profile_changes,
 )
@@ -136,6 +138,19 @@ def save_profile(email, values, database_path=DATABASE_PATH):
 
         if registration["status"] == "deleted":
             raise ValueError("Registration has been deleted.")
+
+        first_name = normalize_name(
+            values.get("first_name", registration["first_name"])
+        )
+
+        last_name = normalize_name(
+            values.get("last_name", registration["last_name"])
+        )
+
+        if first_name and first_name == last_name:
+            raise ValueError(
+                "First name and last name must be different."
+            )
 
         validate_profile_changes(
             db, registration, values

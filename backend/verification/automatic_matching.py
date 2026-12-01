@@ -1,3 +1,5 @@
+from backend.verification.acquisition_matching import normalize_county
+
 """Automatically search official court records."""
 
 from contextlib import closing
@@ -51,9 +53,11 @@ def search_saved_profile(email, database_path=DATABASE_PATH):
         }
         for record in records
         if last_name
-        and normalize_name(record["county"])
-            == normalize_name(profile.get("county"))
-        and normalize_name(record["name"]).endswith(" " + last_name)
+        and normalize_county(record["county"])
+            == normalize_county(profile.get("county"))
+        and f" {last_name} " in (
+            " " + normalize_name(record["name"]) + " "
+        )
     ]
 
     return {

@@ -61,6 +61,8 @@ def get_application(email, database_path=DATABASE_PATH):
             SELECT
                 court_listed,
                 court_directory_url,
+                court_validation_result,
+                submission_revision,
                 state_code,
                 status,
                 submitted_at,
@@ -129,6 +131,23 @@ def save_application(
             )
 
             if not unchanged:
+                if (
+                    existing["status"] == "pending"
+                    and existing["court_listed"] == court_listed == "yes"
+                    and existing["state_code"] == state_code
+                    and court_directory_url
+                ):
+                    db.execute("""
+                        UPDATE provider_verifications
+                        SET court_directory_url = ?,
+                            submission_revision = submission_revision + 1,
+                            submitted_at = CURRENT_TIMESTAMP,
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE account_email = ?
+                    """, (court_directory_url, email))
+                    db.commit()
+                    return get_application(email, database_path)
+
                 if existing["status"] not in (
                     "draft",
                     "additional_information_required",

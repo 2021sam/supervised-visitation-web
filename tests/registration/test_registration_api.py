@@ -706,21 +706,36 @@ class RegistrationAPITests(unittest.TestCase):
                 WHERE account_email = ?
             """, (status, self.email))
 
-    def test_pending_identity_change_rejected(self):
+    def test_pending_identity_change_allowed(self):
         self.prepare_protected_profile("pending")
+
+        with closing(connect(self.path)) as db:
+            previous = db.execute("""
+                SELECT submission_revision
+                FROM provider_verifications
+                WHERE account_email = ?
+            """, (self.email,)).fetchone()[0]
 
         response = self.save({
             "first_name": "Different",
         })
 
-        self.assertEqual(response.status_code, 422)
-        self.assertIn(
-            "protected professional identity",
-            response.json()["detail"],
-        )
+        self.assertEqual(response.status_code, 200)
 
         profile = self.read().json()["profile"]
-        self.assertEqual(profile["first_name"], "Original")
+        self.assertEqual(profile["first_name"], "Different")
+
+        with closing(connect(self.path)) as db:
+            application = db.execute("""
+                SELECT status, submission_revision
+                FROM provider_verifications
+                WHERE account_email = ?
+            """, (self.email,)).fetchone()
+
+        self.assertEqual(application["status"], "pending")
+        self.assertEqual(
+            application["submission_revision"], previous + 1
+        )
 
     def test_approved_identity_change_rejected(self):
         self.prepare_protected_profile("approved")

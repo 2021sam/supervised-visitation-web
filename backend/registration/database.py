@@ -4,6 +4,7 @@ from pathlib import Path
 from backend.verification.migrations import (
     migrate_submission_revisions,
     migrate_approval_history,
+    migrate_court_validation_result,
 )
 
 
@@ -77,6 +78,7 @@ def initialize(database_path=DATABASE_PATH):
 
         migrate_submission_revisions(connection)
         migrate_approval_history(connection)
+        migrate_court_validation_result(connection)
         connection.commit()
     finally:
         connection.close()

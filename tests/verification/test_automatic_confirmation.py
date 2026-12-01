@@ -1,4 +1,5 @@
 import unittest
+import json
 from unittest.mock import patch
 from contextlib import closing
 
@@ -41,7 +42,7 @@ class AutomaticConfirmationTests(unittest.TestCase):
             """, (URL, EMAIL))
 
         self.candidate = {
-            "name": "Example Provider",
+            "name": "Supervised Visits Provider, Example",
             "phone": PHONE,
             "email": EMAIL,
             "county": "Example County",
@@ -88,7 +89,7 @@ class AutomaticConfirmationTests(unittest.TestCase):
             "county": "Example County",
             "state_code": "CA",
             "normalized_records": [{
-                "name": "Example Provider",
+                "name": "Supervised Visits Provider, Example",
                 "contact": {
                     "phones": [PHONE],
                     "emails": [EMAIL],
@@ -108,9 +109,13 @@ class AutomaticConfirmationTests(unittest.TestCase):
             )
 
         self.assertIsNotNone(result)
-        self.assertTrue(
-            get_application(EMAIL, self.database)["court_confirmed"]
-        )
+        application = get_application(EMAIL, self.database)
+        self.assertTrue(application["court_confirmed"])
+        self.assertEqual(application["status"], "pending")
+
+        saved = json.loads(application["court_validation_result"])
+        self.assertEqual(saved["status"], "validated")
+        self.assertEqual(len(self.fixture.evidence()), 1)
 
     def test_no_match(self):
         with patch(
@@ -136,3 +141,47 @@ class AutomaticConfirmationTests(unittest.TestCase):
 
         self.assertIsNone(result)
         self.assertEqual(self.fixture.evidence(), [])
+
+    def test_persisted_rejection_reasons(self):
+        extracted = {
+            **self.document,
+            "directory_validated": True,
+            "county": "Example County",
+            "state_code": "CA",
+            "normalized_records": [{
+                "name": "Supervised Visits Provider, Example",
+                "contact": {
+                    "phones": ["9255559999"],
+                    "emails": ["different@example.com"],
+                },
+            }],
+        }
+
+        with patch(
+            "backend.verification.automatic_confirmation.find_acquisition_candidates",
+            return_value=[],
+        ), patch(
+            "backend.verification.automatic_confirmation.extract_submitted_directory",
+            return_value=extracted,
+        ):
+            result = confirm_saved_directory(
+                EMAIL, URL, self.database
+            )
+
+        self.assertIsNone(result)
+
+        application = get_application(EMAIL, self.database)
+        saved = json.loads(application["court_validation_result"])
+
+        self.assertEqual(saved["status"], "rejected")
+        self.assertIn("Phone does not match.", saved["reasons"])
+        self.assertIn("Email does not match.", saved["reasons"])
+        self.assertEqual(saved["url"], URL)
+        self.assertEqual(
+            saved["submission_revision"],
+            application["submission_revision"],
+        )
+        self.assertTrue(saved["timestamp"])
+        self.assertTrue(saved["history"])
+        self.assertFalse(application["court_confirmed"])
+        self.assertEqual(application["status"], "pending")

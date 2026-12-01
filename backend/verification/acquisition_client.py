@@ -84,6 +84,18 @@ def extract_directory(
         )
 
     if process.returncode != 0:
+        error = str(result.get("error") or "")
+
+        http_error = re.search(
+            r"Client error '([0-9]{3} [^']+)'",
+            error,
+        )
+
+        if http_error:
+            raise RuntimeError(
+                f"Directory retrieval failed: HTTP {http_error.group(1)}."
+            )
+
         raise RuntimeError(
             "Directory extraction failed."
         )

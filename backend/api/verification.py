@@ -129,6 +129,17 @@ def update_application(
             saved_url,
         )
 
+    elif (
+        saved_url
+        and saved_url != previous_url
+        and application["status"] == "pending"
+    ):
+        background_tasks.add_task(
+            confirm_saved_directory,
+            email,
+            saved_url,
+        )
+
     return {
         "application": application,
     }

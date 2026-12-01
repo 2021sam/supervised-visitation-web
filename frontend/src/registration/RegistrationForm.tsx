@@ -170,33 +170,6 @@ export default function RegistrationForm() {
   ].map((name) => name.trim()).filter(Boolean))]
 
   useEffect(() => {
-    const url = verification.selection.courtDirectoryUrl.trim()
-
-    if (!profileSaved || dirty || busy ||
-        verification.loading || verification.saving ||
-        verification.submitting || !verification.editable ||
-        verification.selection.courtListed !== 'yes' ||
-        !url ||
-        url === verification.application?.court_directory_url) return
-
-    try {
-      if (new URL(url).protocol !== 'https:') return
-    } catch {
-      return
-    }
-
-    const timer = window.setTimeout(() => {
-      void verification.save(stateCode)
-    }, 1000)
-
-    return () => window.clearTimeout(timer)
-  }, [
-    verification.selection.courtDirectoryUrl,
-    verification.application?.court_directory_url,
-    profileSaved, dirty, busy, stateCode,
-  ])
-
-  useEffect(() => {
     if (
       !profileSaved || dirty || busy ||
       verification.loading || verification.saving ||
@@ -265,6 +238,7 @@ export default function RegistrationForm() {
       setProfileSaved(true)
       setProfileStatus(String(result.profile?.status ?? 'hidden'))
       setSavedSnapshot(currentSnapshot)
+      await verification.refresh()
       setSaveFailed(result.publication_success === false)
 
 
@@ -617,13 +591,37 @@ export default function RegistrationForm() {
 
         {courtMatchError && <p role="alert">{courtMatchError}</p>}
 
-        {verification.application?.court_confirmed ? (
+        {dirty ? (
+          <p>Save Profile to reevaluate your credentials.</p>
+        ) : verification.validationResult ? (
+          <div role="status">
+            <strong>
+              {{
+                processing: 'Processing court directory',
+                validated: 'Court directory validated',
+                rejected: 'Court directory validation rejected',
+                unable_to_verify: 'Unable to verify court directory',
+              }[verification.validationResult.status]}
+            </strong>
+            {verification.validationResult.reasons.map((reason, index) => (
+              <p key={index}>{reason}</p>
+            ))}
+            <small>
+              {new Date(
+                verification.validationResult.timestamp
+              ).toLocaleString()}
+            </small>
+          </div>
+        ) : verification.processing &&
+          !verification.application?.court_confirmed ? (
+          <p role="status">Processing court directory link…</p>
+        ) : verification.application?.court_confirmed ? (
           <p role="status">✓ Official court listing confirmed</p>
         ) : courtMatch?.status === 'exact_match' ? (
           <p role="status">Official court listing found.</p>
         ) : null}
 
-        {courtMatch?.status === 'candidates_found' && (
+        {!dirty && courtMatch?.status === 'candidates_found' && (
           <div>
             <p>Possible court directory matches:</p>
             {courtMatch.candidates.map(candidate => (
@@ -634,7 +632,10 @@ export default function RegistrationForm() {
           </div>
         )}
 
-        {courtMatch?.status === 'not_found' && (
+        {!dirty && !verification.processing &&
+          !verification.validationResult &&
+          !verification.application?.court_confirmed &&
+          courtMatch?.status === 'not_found' && (
           <p>No matching court listing found.</p>
         )}
 
@@ -644,15 +645,20 @@ export default function RegistrationForm() {
           <>
             {profileSaved &&
               !dirty &&
-              courtMatch &&
-              courtMatch.status !== 'exact_match' &&
-              verification.editable && (
+              ((courtMatch &&
+                courtMatch.status !== 'exact_match' &&
+                verification.editable) ||
+                verification.application?.court_directory_url) && (
                 <fieldset disabled={verification.saving || busy}>
                   <legend>Professional Verification</legend>
 
                   <label>
                     Official court directory URL
                     <input
+                      disabled={
+                        !verification.editable &&
+                        verification.application?.status !== 'pending'
+                      }
                       type="url"
                       placeholder="https://"
                       value={verification.selection.courtDirectoryUrl}
@@ -664,6 +670,23 @@ export default function RegistrationForm() {
                   </label>
 
                   <button
+                    type="button"
+                    disabled={
+                      verification.saving ||
+                      verification.submitting ||
+                      (!verification.editable &&
+                        verification.application?.status !== 'pending') ||
+                      !verification.selection.courtDirectoryUrl.trim() ||
+                      verification.selection.courtDirectoryUrl.trim() ===
+                        verification.application?.court_directory_url
+                    }
+                    onClick={() => void verification.save(stateCode)}
+                  >
+                    Save URL
+                  </button>
+
+                  <button
+                    disabled={!verification.editable}
                     type="button"
                     onClick={() => {
                       const next = {

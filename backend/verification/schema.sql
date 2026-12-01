@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS provider_verifications (
     ),
 
     court_directory_url TEXT,
+    court_validation_result TEXT,
 
     state_code TEXT NOT NULL CHECK (
         state_code GLOB '[A-Z][A-Z]'
