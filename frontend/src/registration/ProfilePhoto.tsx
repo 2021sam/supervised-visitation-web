@@ -3,7 +3,10 @@ import { useState } from 'react'
 interface Props {
   photo: string | null
   profileSaved: boolean
-  onChange: (photo: string | null) => void
+  onChange: (
+    photo: string | null,
+    publicationFailed: boolean,
+  ) => void
 }
 
 export default function ProfilePhoto({
@@ -13,9 +16,11 @@ export default function ProfilePhoto({
 }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
 
   async function changePhoto(file?: File) {
     setError('')
+    setMessage('')
 
     if (file && file.size > 5 * 1024 * 1024) {
       setError('Maximum photo size is 5 MB.')
@@ -45,7 +50,14 @@ export default function ProfilePhoto({
         )
       }
 
-      onChange(data.profile_photo)
+      onChange(
+        data.profile_photo,
+        data.publication_success === false,
+      )
+
+      setMessage(file
+        ? 'Profile photo saved successfully.'
+        : 'Profile photo removed successfully.')
 
       if (data.publication_success === false) {
         setError(
@@ -108,6 +120,11 @@ export default function ProfilePhoto({
           )}
 
           {busy && <p role="status">Updating photo...</p>}
+          {message && !error && (
+            <p className="profile-photo-success" role="status">
+              ✓ {message}
+            </p>
+          )}
           {error && <p role="alert">{error}</p>}
         </div>
       </div>

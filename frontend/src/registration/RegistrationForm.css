@@ -152,3 +152,8 @@
   opacity: 1;
   cursor: default;
 }
+
+.registration-form .profile-photo-success {
+  color: #15803d;
+  font-weight: 600;
+}

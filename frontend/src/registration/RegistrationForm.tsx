@@ -244,7 +244,15 @@ export default function RegistrationForm() {
       <ProfilePhoto
         photo={photo}
         profileSaved={profileSaved}
-        onChange={setPhoto}
+        onChange={(nextPhoto, publicationFailed) => {
+          setPhoto(nextPhoto)
+          if (publicationFailed) {
+            setSaveFailed(true)
+            setError(
+              'Your photo was saved, but the directory could not be updated. Retry Save to update the directory.'
+            )
+          }
+        }}
       />
 
       <fieldset className="registration-required">
