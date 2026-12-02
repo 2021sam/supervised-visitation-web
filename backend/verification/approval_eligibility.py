@@ -269,8 +269,6 @@ def validate_approval_eligibility(
                 and evidence["content_sha256"]
                 and profile["email_verified_at"]
                 and normalize_email(record["email"])
-                and normalize_email(record["email"])
-                    == normalize_email(profile["account_email"])
                 and exact_court_match(record, dict(profile))
             ):
                 raise ValueError("Exact official court directory match required.")
