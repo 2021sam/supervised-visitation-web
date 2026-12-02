@@ -833,7 +833,7 @@ export default function RegistrationForm() {
           </fieldset>
         )}
       </details>
-      {profileSaved && verification.application?.status === 'approved' && (
+      {profileSaved && profileStatus === 'active' && verification.application?.status === 'approved' && (
         <ContactVisibility profileStatus={profileStatus} />
       )}
 

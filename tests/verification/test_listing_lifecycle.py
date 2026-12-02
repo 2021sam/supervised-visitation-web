@@ -242,21 +242,33 @@ class ListingLifecycleTests(unittest.TestCase):
 
         self.assert_listing(False)
 
-    def test_contact_visibility_survives_republication(self):
+    def test_unpublish_resets_contact_visibility(self):
+        from backend.registration.profiles import get_profile
+
         self.accept()
         self.fixture.ready()
         self.fixture.approve()
         self.rebuild()
 
+        for field in ("phone_visibility", "email_visibility"):
+            save_contact_visibility(
+                fixtures.EMAIL, field, "public",
+                self.fixture.path,
+            )
+
+        self.assert_listing(
+            True, phone="9255550100", email=fixtures.EMAIL,
+        )
+
         change_status(
             fixtures.EMAIL, "hide", self.fixture.path,
         )
 
-        save_contact_visibility(
-            fixtures.EMAIL, "email_visibility", "public",
-            self.fixture.path,
-        )
+        profile = get_profile(fixtures.EMAIL, self.fixture.path)
 
+        self.assertEqual(profile["phone_visibility"], "hidden")
+        self.assertEqual(profile["email_visibility"], "hidden")
+        self.assertEqual(profile["contact_publication"], 0)
         self.assert_unlisted()
 
         change_status(
@@ -264,7 +276,7 @@ class ListingLifecycleTests(unittest.TestCase):
         )
 
         self.rebuild()
-        self.assert_listing(True, email=fixtures.EMAIL)
+        self.assert_listing(True)
 
     def test_actual_contact_status(self):
         from backend.registration.contact_status import get_contact_status

@@ -86,8 +86,17 @@ def change_status(email, action, database_path=DATABASE_PATH):
                     ELSE account_status
                 END,
                 contact_publication = CASE
+                    WHEN ? = 'hide' THEN 0
                     WHEN ? = 'publish_with_contact' THEN 1
                     ELSE contact_publication
+                END,
+                phone_visibility = CASE
+                    WHEN ? = 'hide' THEN 'hidden'
+                    ELSE phone_visibility
+                END,
+                email_visibility = CASE
+                    WHEN ? = 'hide' THEN 'hidden'
+                    ELSE email_visibility
                 END,
                 updated_at = CURRENT_TIMESTAMP,
                 deleted_at = CASE
@@ -95,6 +104,6 @@ def change_status(email, action, database_path=DATABASE_PATH):
                     ELSE deleted_at
                 END
             WHERE account_email = ?
-        """, (statuses[action], action, action, action, email))
+        """, (statuses[action], action, action, action, action, action, action, email))
 
     return statuses[action]
