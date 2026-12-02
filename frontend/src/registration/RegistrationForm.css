@@ -154,6 +154,11 @@
   cursor: default;
 }
 
+.registration-form button.profile-save.unsaved:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+}
+
 .registration-form .profile-photo-success {
   color: #15803d;
   font-weight: 600;
