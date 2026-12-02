@@ -52,8 +52,10 @@ def public_profile(registration):
         else:
             visible = visibility == "public"
 
+        source_field = "account_email" if field == "email" else field
+
         result[field] = (
-            registration.get(field) or ""
+            registration.get(source_field) or ""
             if visible else ""
         )
 
