@@ -21,6 +21,7 @@ import ProfilePhoto from './ProfilePhoto'
 import PreferredLocations from './PreferredLocations'
 import type { PreferredLocation } from '../types/preferredLocation'
 import PublicationActions from './PublicationActions'
+import { changePublication } from '../api/registration'
 import CredentialDocuments from './CredentialDocuments'
 import { useVerification } from './useVerification'
 import { isUnanswered, profileSnapshot } from './profileSnapshot'
@@ -83,6 +84,8 @@ export default function RegistrationForm() {
           'hourly_rate',
           'driving_hourly_rate',
           'calendar_visibility',
+          'phone_visibility',
+          'email_visibility',
         ]) {
           initial[field] = source[field] ?? null
         }
@@ -101,6 +104,8 @@ export default function RegistrationForm() {
         initial.county = source.county ?? null
         initial.service_counties = source.service_counties ?? null
         initial.calendar_visibility ??= 'public'
+        initial.phone_visibility ??= 'public'
+        initial.email_visibility ??= 'public'
 
         setValues(initial)
         setLocations(data.profile?.preferred_locations ?? [])
@@ -802,6 +807,51 @@ export default function RegistrationForm() {
           </fieldset>
         )}
       </details>
+      {profileSaved && verification.application?.status === 'approved' && (
+        <fieldset>
+          <legend>Contact Information Publication</legend>
+
+          {(['phone', 'email'] as const).map((field) => (
+            <label key={field}>
+              {field === 'phone' ? 'Phone visibility' : 'Email visibility'}
+              <select
+                value={String(values[`${field}_visibility`] ?? 'public')}
+                onChange={(event) =>
+                  update(`${field}_visibility`, event.target.value)
+                }
+              >
+                <option value="public">Public</option>
+                <option value="verified">Verified users only</option>
+                <option value="hidden">Hidden</option>
+              </select>
+            </label>
+          ))}
+
+          {dirty && <p>Save your changes before publishing.</p>}
+
+          <button
+            type="button"
+            disabled={busy || dirty || verification.submitting}
+            onClick={async () => {
+              setBusy(true)
+              setError('')
+              setMessage('')
+
+              try {
+                const result = await changePublication('publish_with_contact')
+                setProfileStatus(String(result.profile?.status ?? profileStatus))
+                setMessage('Your profile has been published with your selected contact information.')
+              } catch (err) {
+                setError((err as Error).message)
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Publish with Contact Info
+          </button>
+        </fieldset>
+      )}
     </form>
   )
 }

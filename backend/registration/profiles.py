@@ -28,6 +28,8 @@ EDITABLE_FIELDS = (
     "business_name",
     "professional_title",
     "phone",
+    "phone_visibility",
+    "email_visibility",
     "phone_is_cell",
     "email",
     "website",

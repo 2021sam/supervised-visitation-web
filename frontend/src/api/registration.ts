@@ -41,7 +41,7 @@ async function request(values?: ProfilePayload): Promise<RegistrationResponse> {
 export const fetchProfile = () => request()
 export const saveProfile = (values: ProfilePayload) => request(values)
 
-export type PublicationAction = 'publish' | 'hide' | 'delete'
+export type PublicationAction = 'publish' | 'publish_with_contact' | 'hide' | 'delete'
 
 export async function changePublication(
   action: PublicationAction,

@@ -11,6 +11,7 @@ from backend.registration.agreements import (
     current_agreement,
 )
 from backend.publication.rebuild import rebuild_directory
+from backend.registration.status import change_status
 
 import test_application_approval as fixtures
 
@@ -114,6 +115,19 @@ class ListingLifecycleTests(unittest.TestCase):
             with self.subTest(parameters=parameters):
                 self.assertEqual(self.search(parameters), [])
 
+    def test_unapproved_contact_publication_rejected(self):
+        self.accept()
+        self.assertEqual(self.rebuild(), 1)
+
+        with self.assertRaises(ValueError):
+            change_status(
+                fixtures.EMAIL,
+                "publish_with_contact",
+                self.fixture.path,
+            )
+
+        self.assert_listing(False)
+
     def test_agreement_required(self):
         self.assertEqual(self.rebuild(), 0)
         self.assert_unlisted()
@@ -135,6 +149,14 @@ class ListingLifecycleTests(unittest.TestCase):
         self.fixture.approve()
 
         # No directory rebuild after professional approval.
+        self.assert_listing(True)
+
+        change_status(
+            fixtures.EMAIL,
+            "publish_with_contact",
+            self.fixture.path,
+        )
+
         self.assert_listing(
             True,
             phone="9255550100",
@@ -155,6 +177,14 @@ class ListingLifecycleTests(unittest.TestCase):
         self.fixture.approve()
 
         self.assertEqual(self.rebuild(), 1)
+
+        self.assert_listing(True)
+
+        change_status(
+            fixtures.EMAIL,
+            "publish_with_contact",
+            self.fixture.path,
+        )
 
         self.assert_listing(
             True,

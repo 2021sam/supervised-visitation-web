@@ -27,7 +27,7 @@ class RegistrationDatabaseTests(unittest.TestCase):
 
     def test_tables_and_field_count(self):
         expected = {
-            "registrations": 175,
+            "registrations": 176,
             "registration_availability": 5,
             "registration_rates": 8,
         }

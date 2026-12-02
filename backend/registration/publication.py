@@ -37,17 +37,19 @@ def publish_action(
             # Failed publication may be rolled back.
             # Provider removal decisions must never be reversed
             # merely because the directory refresh failed.
-            if action == "publish":
+            if action in ("publish", "publish_with_contact"):
                 with closing(connect(registration_path)) as db, db:
                     db.execute("""
                         UPDATE registrations
                         SET status = ?,
+                            contact_publication = ?,
                             updated_at = ?,
                             deleted_at = ?,
                             last_published_at = ?
                         WHERE account_email = ?
                     """, (
                         previous["status"],
+                        previous["contact_publication"],
                         previous["updated_at"],
                         previous["deleted_at"],
                         previous["last_published_at"],
@@ -55,7 +57,7 @@ def publish_action(
                     ))
             raise
 
-        if action == "publish":
+        if action in ("publish", "publish_with_contact"):
             with closing(connect(registration_path)) as db, db:
                 db.execute("""
                     UPDATE registrations

@@ -79,6 +79,19 @@ def initialize(database_path=DATABASE_PATH):
         migrate_submission_revisions(connection)
         migrate_approval_history(connection)
         migrate_court_validation_result(connection)
+
+        registration_columns = {
+            row[1] for row in connection.execute(
+                "PRAGMA table_info(registrations)"
+            )
+        }
+        if "contact_publication" not in registration_columns:
+            connection.execute(
+                "ALTER TABLE registrations "
+                "ADD COLUMN contact_publication INTEGER NOT NULL "
+                "DEFAULT 0 CHECK (contact_publication IN (0, 1))"
+            )
+
         connection.commit()
     finally:
         connection.close()

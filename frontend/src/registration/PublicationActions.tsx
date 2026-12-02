@@ -77,6 +77,7 @@ export default function PublicationActions({
 
       setMessage({
         publish: 'Your profile has been published.',
+        publish_with_contact: 'Your profile has been published with contact information.',
         hide: 'Your profile has been unpublished.',
         delete: 'Your directory listing has been deleted.',
       }[action])

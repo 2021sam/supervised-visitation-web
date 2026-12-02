@@ -5,6 +5,7 @@ from contextlib import closing
 from backend.registration.database import DATABASE_PATH, connect
 from backend.publication.eligibility import (
     validate_publication_eligibility,
+    validate_professional_approval,
 )
 
 
@@ -42,6 +43,7 @@ def validate_publication(profile):
 def change_status(email, action, database_path=DATABASE_PATH):
     statuses = {
         "publish": "active",
+        "publish_with_contact": "active",
         "hide": "hidden",
         "delete": "deleted",
     }
@@ -66,19 +68,27 @@ def change_status(email, action, database_path=DATABASE_PATH):
         if profile["status"] == "deleted":
             raise ValueError("This profile has been deleted.")
 
-        if action == "publish":
+        if action in ("publish", "publish_with_contact"):
             validate_publication(profile)
             validate_publication_eligibility(db, profile)
+
+        if action == "publish_with_contact":
+            validate_professional_approval(db, profile)
 
         db.execute("""
             UPDATE registrations
             SET status = ?,
+                contact_publication = CASE
+                    WHEN ? = 'publish_with_contact' THEN 1
+                    WHEN ? = 'publish' THEN 0
+                    ELSE contact_publication
+                END,
                 updated_at = CURRENT_TIMESTAMP,
                 deleted_at = CASE
                     WHEN ? = 'delete' THEN CURRENT_TIMESTAMP
                     ELSE deleted_at
                 END
             WHERE account_email = ?
-        """, (statuses[action], action, email))
+        """, (statuses[action], action, action, action, email))
 
     return statuses[action]

@@ -210,14 +210,14 @@ def profile_action(
 
     action = values.get("action")
 
-    if action not in ("publish", "hide", "delete"):
+    if action not in ("publish", "publish_with_contact", "hide", "delete"):
         raise HTTPException(
             status_code=422,
             detail="Invalid profile action.",
         )
 
     if (
-        action == "publish"
+        action in ("publish", "publish_with_contact")
         and os.environ.get("PROFILE_PUBLICATION_ENABLED") != "1"
     ):
         raise HTTPException(
