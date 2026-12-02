@@ -36,10 +36,12 @@ const CREDENTIALS: {
 
 interface Props {
   disabled?: boolean
+  onClose: () => void
 }
 
 export default function CredentialDocuments({
   disabled = false,
+  onClose,
 }: Props) {
   const [documents, setDocuments] =
     useState<CredentialDocument[]>([])
@@ -130,6 +132,17 @@ export default function CredentialDocuments({
   return (
     <fieldset className="credential-documents">
       <legend>Professional Credential Documents</legend>
+
+      <button
+        type="button"
+        className="credential-close"
+        aria-label="Close credential documents"
+        title="Close"
+        disabled={uploading !== null}
+        onClick={onClose}
+      >
+        ×
+      </button>
 
       <p>
         Please provide the following credentials for

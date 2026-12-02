@@ -32,6 +32,7 @@ import './RegistrationForm.css'
 export default function RegistrationForm() {
   const [values, setValues] = useState<Profile>({})
   const verification = useVerification()
+  const [credentialsOpen, setCredentialsOpen] = useState(false)
   const [courtMatch, setCourtMatch] = useState<CourtMatch | null>(null)
   const [courtMatchError, setCourtMatchError] = useState('')
   const [locations, setLocations] = useState<PreferredLocation[]>([])
@@ -724,6 +725,7 @@ export default function RegistrationForm() {
                         courtListed: 'no' as const,
                         courtDirectoryUrl: '',
                       }
+                      setCredentialsOpen(true)
                       verification.updateSelection(next)
                       void verification.save(stateCode, next)
                     }}
@@ -758,12 +760,14 @@ export default function RegistrationForm() {
           </>
         )}
 
-        {!verification.loading &&
+        {credentialsOpen &&
+          !verification.loading &&
           verification.selection.courtListed === 'no' &&
           verification.application?.court_listed === 'no' &&
           verification.application.state_code === 'CA' &&
           stateCode === 'CA' && (
             <CredentialDocuments
+              onClose={() => setCredentialsOpen(false)}
               disabled={
                 !verification.editable ||
                 verification.saving ||
@@ -775,7 +779,9 @@ export default function RegistrationForm() {
 
         {profileSaved &&
           verification.application &&
-          verification.editable && (
+          verification.editable &&
+          (verification.application.court_listed !== 'no' ||
+            credentialsOpen) && (
             <fieldset>
               <legend>Submit for Professional Verification</legend>
 
