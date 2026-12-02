@@ -2,7 +2,7 @@
 
 from contextlib import closing
 
-from backend.registration.agreements import agreement_history
+from backend.legal.agreements import agreement_history
 
 from backend.registration.database import DATABASE_PATH, connect
 

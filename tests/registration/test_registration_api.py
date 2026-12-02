@@ -375,12 +375,13 @@ class RegistrationAPITests(unittest.TestCase):
         )
 
     def accept_listing_agreement(self):
-        from backend.registration.agreements import (
+        from backend.legal.agreements import (
             current_agreement,
             accept_agreement,
         )
 
-        agreement = current_agreement()
+        with closing(connect(self.path)) as db:
+            agreement = current_agreement(db)
 
         accept_agreement(
             self.email,

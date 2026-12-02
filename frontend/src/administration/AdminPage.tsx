@@ -1,3 +1,4 @@
+import BusinessSettings from '../settings/BusinessSettings'
 import { useEffect, useState } from 'react'
 import {
   resolveAdministratorAccess,
@@ -71,6 +72,8 @@ export default function AdminPage() {
               Sign out
             </button>
           </header>
+
+          <BusinessSettings />
 
           {selectedId === null ? (
             <ApplicationQueue onSelect={setSelectedId} />

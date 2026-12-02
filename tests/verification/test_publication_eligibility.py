@@ -400,7 +400,7 @@ class PublicationEligibilityTests(unittest.TestCase):
         self.fixture.execute("DELETE FROM provider_verifications")
 
         with patch(
-            "backend.registration.agreements.has_accepted_agreement",
+            "backend.legal.agreements.has_accepted_agreement",
             return_value=True,
         ):
             self.validate(complete=True)
@@ -419,7 +419,7 @@ class PublicationEligibilityTests(unittest.TestCase):
         blocked = ("rejected", "revoked")
 
         with patch(
-            "backend.registration.agreements.has_accepted_agreement",
+            "backend.legal.agreements.has_accepted_agreement",
             return_value=True,
         ):
             for status in allowed + blocked:
@@ -456,7 +456,7 @@ class PublicationEligibilityTests(unittest.TestCase):
         self.assertFalse(self.credentialed())
 
         with patch(
-            "backend.registration.agreements.has_accepted_agreement",
+            "backend.legal.agreements.has_accepted_agreement",
             return_value=True,
         ):
             self.validate(complete=True)

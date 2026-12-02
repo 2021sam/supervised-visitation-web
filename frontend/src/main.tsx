@@ -4,13 +4,21 @@ import './index.css'
 import App from './App.tsx'
 import ProfilePage from './registration/ProfilePage'
 import AdminPage from './administration/AdminPage'
+import LegalPage from './legal/LegalPage'
+import LegalFooter from './legal/LegalFooter'
+
+const pathname = window.location.pathname
+const isAdmin = pathname === '/admin'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {window.location.pathname === '/admin'
+    {isAdmin
       ? <AdminPage />
-      : window.location.pathname === '/profile'
+      : pathname === '/profile'
         ? <ProfilePage />
-        : <App />}
+        : pathname.startsWith('/legal/')
+          ? <LegalPage />
+          : <App />}
+    {!isAdmin && <LegalFooter />}
   </StrictMode>,
 )

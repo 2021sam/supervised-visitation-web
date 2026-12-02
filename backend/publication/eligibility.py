@@ -139,7 +139,7 @@ def validate_publication_eligibility(db, profile):
             "Professional verification status prevents publication."
         )
 
-    from backend.registration.agreements import has_accepted_agreement
+    from backend.legal.agreements import has_accepted_agreement
 
     if not has_accepted_agreement(db, profile["registration_id"]):
         raise PublicationEligibilityError(

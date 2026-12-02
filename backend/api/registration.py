@@ -304,7 +304,7 @@ def profile_action(
 
 @router.get("/profile/agreement")
 def read_agreement(request: Request, response: Response):
-    from backend.registration.agreements import get_agreement
+    from backend.legal.agreements import get_agreement
 
     response.headers["Cache-Control"] = "no-store"
     email = require_verified_email(request)
@@ -323,7 +323,7 @@ def save_agreement(
     request: Request,
     response: Response,
 ):
-    from backend.registration.agreements import accept_agreement
+    from backend.legal.agreements import accept_agreement
 
     response.headers["Cache-Control"] = "no-store"
     require_same_origin(request)

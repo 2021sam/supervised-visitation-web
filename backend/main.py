@@ -3,6 +3,9 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from backend.legal.documents import router as legal_router
+from backend.settings.api import router as business_settings_router
+from backend.settings.api import public_router as public_settings_router
 from backend.registration.database import (
     initialize as initialize_registration_database,
 )
@@ -35,8 +38,11 @@ app = FastAPI(
 )
 
 app.include_router(supervisors_router)
+app.include_router(legal_router)
 app.include_router(auth_router)
 app.include_router(administration_router)
+app.include_router(business_settings_router)
+app.include_router(public_settings_router)
 app.include_router(administrator_documents_router)
 app.include_router(administrator_verification_router)
 app.include_router(administrator_decisions_router)

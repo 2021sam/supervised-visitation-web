@@ -1,3 +1,5 @@
+from backend.registration.database import connect
+from contextlib import closing
 """Integration tests for publication and credential lifecycle."""
 
 import unittest
@@ -6,7 +8,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from backend.main import app
-from backend.registration.agreements import (
+from backend.legal.agreements import (
     accept_agreement,
     current_agreement,
 )
@@ -67,7 +69,8 @@ class ListingLifecycleTests(unittest.TestCase):
         self.addCleanup(self.client.close)
 
     def accept(self):
-        agreement = current_agreement()
+        with closing(connect(self.fixture.path)) as db:
+            agreement = current_agreement(db)
 
         accept_agreement(
             fixtures.EMAIL,
@@ -137,6 +140,158 @@ class ListingLifecycleTests(unittest.TestCase):
 
         self.assertEqual(self.rebuild(), 1)
         self.assert_listing(False)
+
+    def test_business_identity_transition(self):
+        from backend.legal.agreements import get_agreement
+        from backend.settings.business import (
+            get_settings,
+            save_settings,
+        )
+
+        self.accept()
+        original = get_agreement(
+            fixtures.EMAIL, self.fixture.path
+        )
+
+        self.assertTrue(original["accepted"])
+        self.assertEqual(self.rebuild(), 1)
+
+        with closing(connect(self.fixture.path)) as db, db:
+            settings = get_settings(db)
+            settings["contact_email"] = "new-contact@example.com"
+            save_settings(db, settings)
+
+        unchanged = get_agreement(
+            fixtures.EMAIL, self.fixture.path
+        )
+
+        self.assertTrue(unchanged["accepted"])
+        self.assertEqual(original["sha256"], unchanged["sha256"])
+        self.assertEqual(original["history"], unchanged["history"])
+
+        with closing(connect(self.fixture.path)) as db, db:
+            settings = get_settings(db)
+            settings.update({
+                "business_name": "Zyxe LLC",
+                "legal_operator": "Zyxe LLC",
+                "business_structure": "LLC",
+            })
+            save_settings(db, settings)
+
+        revised = get_agreement(
+            fixtures.EMAIL, self.fixture.path
+        )
+
+        self.assertFalse(revised["accepted"])
+        self.assertNotEqual(original["sha256"], revised["sha256"])
+        self.assertEqual(original["history"], revised["history"])
+
+        # Outdated agreements must suppress listings immediately.
+        self.assert_unlisted()
+
+        self.assertEqual(self.rebuild(), 0)
+        self.assert_unlisted()
+
+        self.accept()
+
+        renewed = get_agreement(
+            fixtures.EMAIL, self.fixture.path
+        )
+
+        self.assertTrue(renewed["accepted"])
+        self.assertEqual(len(renewed["history"]), 2)
+        self.assertIn(
+            original["history"][0],
+            renewed["history"],
+        )
+
+        self.assertEqual(self.rebuild(), 1)
+        self.assert_listing(False)
+
+    def test_agreement_version_transition(self):
+        from backend.legal.agreements import (
+            get_agreement,
+        )
+
+        old_path = self.fixture.root / "old-agreement.md"
+        new_path = self.fixture.root / "new-agreement.md"
+
+        old_path.write_text("Original agreement")
+        new_path.write_text("Revised agreement")
+
+        target = "backend.legal.agreements.AGREEMENT_PATH"
+
+        with patch(target, old_path):
+            with closing(connect(self.fixture.path)) as db:
+                old_agreement = current_agreement(db)
+            self.accept()
+
+            original = get_agreement(
+                fixtures.EMAIL, self.fixture.path
+            )
+
+            self.assertTrue(original["accepted"])
+            self.assertEqual(self.rebuild(), 1)
+            self.assert_listing(False)
+
+        with patch(target, new_path):
+            revised = get_agreement(
+                fixtures.EMAIL, self.fixture.path
+            )
+
+            self.assertFalse(revised["accepted"])
+            self.assertEqual(
+                revised["history"], original["history"]
+            )
+
+            self.assertEqual(self.rebuild(), 0)
+            self.assert_unlisted()
+
+            with self.assertRaisesRegex(
+                ValueError, "agreement has changed"
+            ):
+                accept_agreement(
+                    fixtures.EMAIL,
+                    {
+                        "version": old_agreement["version"],
+                        "sha256": old_agreement["sha256"],
+                        "agreement_accepted": True,
+                        "publication_consent": True,
+                    },
+                    database_path=self.fixture.path,
+                )
+
+            for agreement_accepted, publication_consent in (
+                (False, True),
+                (True, False),
+            ):
+                with self.assertRaises(ValueError):
+                    accept_agreement(
+                        fixtures.EMAIL,
+                        {
+                            "version": revised["version"],
+                            "sha256": revised["sha256"],
+                            "agreement_accepted": agreement_accepted,
+                            "publication_consent": publication_consent,
+                        },
+                        database_path=self.fixture.path,
+                    )
+
+            self.accept()
+
+            renewed = get_agreement(
+                fixtures.EMAIL, self.fixture.path
+            )
+
+            self.assertTrue(renewed["accepted"])
+            self.assertEqual(len(renewed["history"]), 2)
+            self.assertIn(
+                original["history"][0],
+                renewed["history"],
+            )
+
+            self.assertEqual(self.rebuild(), 1)
+            self.assert_listing(False)
 
     def test_unverified_to_approved_to_expired(self):
         self.accept()

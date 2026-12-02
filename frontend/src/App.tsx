@@ -13,6 +13,7 @@ import type { Supervisor } from './types/supervisor'
 import type { State } from './types/state'
 import type { County } from './types/county'
 import AuthPanel from './auth/AuthPanel'
+import SafetyNotice from './legal/SafetyNotice'
 import './App.css'
 
 export default function App() {
@@ -157,6 +158,8 @@ export default function App() {
       <AuthPanel />
       <h1>Supervised Visitation Directory</h1>
       <p>Find supervised visitation providers nationwide.</p>
+
+      <SafetyNotice />
 
       <StateSelector
         states={states}

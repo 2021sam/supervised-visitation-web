@@ -5,19 +5,24 @@ from contextlib import closing
 from pathlib import Path
 
 from backend.registration.database import DATABASE_PATH, connect
+from backend.legal.rendering import render_document
 
 
 VERSION = "1.0"
 
 AGREEMENT_PATH = (
     Path(__file__).resolve().parents[2]
-    / "agreements"
-    / "provider-agreement.md"
+    / "legal"
+    / "supervisor-agreement.md"
 )
 
 
-def current_agreement():
-    content = AGREEMENT_PATH.read_bytes()
+def current_agreement(db):
+    content = render_document(
+        AGREEMENT_PATH.read_text(encoding="utf-8"),
+        db,
+        agreement=True,
+    ).encode("utf-8")
 
     return {
         "version": hashlib.sha256(content).hexdigest(),
@@ -27,7 +32,7 @@ def current_agreement():
 
 
 def is_accepted(db, registration_id, agreement=None):
-    agreement = agreement or current_agreement()
+    agreement = agreement or current_agreement(db)
 
     return db.execute(
         """
@@ -43,8 +48,6 @@ def is_accepted(db, registration_id, agreement=None):
           AND agreement_sha256 = ?
           AND agreement_text IS NOT NULL
           AND publication_consent = 1
-          AND agreement_text IS NOT NULL
-          AND publication_consent = 1
         """,
         (
             registration_id,
@@ -55,9 +58,8 @@ def is_accepted(db, registration_id, agreement=None):
 
 
 def get_agreement(email, database_path=DATABASE_PATH):
-    agreement = current_agreement()
-
     with closing(connect(database_path)) as db:
+        agreement = current_agreement(db)
         profile = db.execute(
             """
             SELECT registration_id, acceptance_cycle
@@ -73,8 +75,8 @@ def get_agreement(email, database_path=DATABASE_PATH):
 
         return {
             **agreement,
-            "accepted": has_accepted_agreement(
-                db, profile["registration_id"]
+            "accepted": is_accepted(
+                db, profile["registration_id"], agreement
             ),
             "history": agreement_history(
                 db, profile["registration_id"]
@@ -83,22 +85,21 @@ def get_agreement(email, database_path=DATABASE_PATH):
 
 
 def accept_agreement(email, values, database_path=DATABASE_PATH):
-    agreement = current_agreement()
-
     if (
         values.get("agreement_accepted") is not True
         or values.get("publication_consent") is not True
     ):
         raise ValueError("Both acceptances are required.")
 
-    if (
-        values.get("version") != agreement["version"]
-        or values.get("sha256") != agreement["sha256"]
-    ):
-        raise ValueError("The agreement has changed. Please reload.")
-
     with closing(connect(database_path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
+        agreement = current_agreement(db)
+
+        if (
+            values.get("version") != agreement["version"]
+            or values.get("sha256") != agreement["sha256"]
+        ):
+            raise ValueError("The agreement has changed. Please reload.")
 
         profile = db.execute(
             """
@@ -144,24 +145,8 @@ def accept_agreement(email, values, database_path=DATABASE_PATH):
 
 
 def has_accepted_agreement(db, registration_id):
-    """Previously accepted agreements remain valid after edits."""
-    return db.execute(
-        """
-        SELECT 1
-        FROM provider_agreement_acceptances
-        WHERE registration_id = ?
-          AND acceptance_cycle = (
-              SELECT acceptance_cycle
-              FROM registrations
-              WHERE registration_id = provider_agreement_acceptances.registration_id
-          )
-          AND agreement_text IS NOT NULL
-          AND publication_consent = 1
-        LIMIT 1
-        """,
-        (registration_id,),
-    ).fetchone() is not None
-
+    """Require acceptance of the current agreement."""
+    return is_accepted(db, registration_id)
 
 
 def agreement_history(db, registration_id):

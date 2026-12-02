@@ -10,8 +10,8 @@ from backend.administration.allowlist import (
 )
 
 
-def require_administrator(request: Request) -> str:
-    """Return the authenticated administrator email."""
+def is_local_request(request: Request) -> bool:
+    """Identify direct localhost requests."""
 
     local_hosts = ("localhost", "127.0.0.1", "::1")
 
@@ -21,12 +21,30 @@ def require_administrator(request: Request) -> str:
         for name in request.headers
     )
 
-    if (
+    return (
         request.client is not None
         and request.client.host in ("127.0.0.1", "::1")
         and request.url.hostname in local_hosts
         and not forwarded
-    ):
+    )
+
+
+def require_local_administrator(request: Request) -> str:
+    """Restrict sensitive settings to direct localhost access."""
+
+    if not is_local_request(request):
+        raise HTTPException(
+            status_code=403,
+            detail="Local administrator access required.",
+        )
+
+    return require_administrator(request)
+
+
+def require_administrator(request: Request) -> str:
+    """Return the authenticated administrator email."""
+
+    if is_local_request(request):
         administrators = sorted(administrator_emails())
         if administrators:
             return administrators[0]

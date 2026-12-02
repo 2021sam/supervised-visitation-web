@@ -1,5 +1,9 @@
 import sqlite3
 
+from backend.settings.business import (
+    initialize as initialize_business_settings,
+)
+
 from backend.registration.agreement_migration import (
     migrate_acceptance_cycles,
 )
@@ -42,6 +46,7 @@ def initialize(database_path=DATABASE_PATH):
             VERIFICATION_SCHEMA_PATH.read_text(encoding="utf-8")
         )
         connection.execute("BEGIN IMMEDIATE")
+        initialize_business_settings(connection)
         columns = {
             row[1] for row in connection.execute(
                 "PRAGMA table_info(provider_agreement_acceptances)"
