@@ -6,8 +6,12 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 
 from backend.api.auth import COOKIE_NAME, require_same_origin
 from backend.auth.sessions import get_session_email
+from backend.auth.account_closure import revoke_account_credentials
+from backend.registration.account_lifecycle import get_account_purpose
+
 from backend.registration.profiles import get_profile, save_profile
 from backend.registration.updates import update_registration
+from backend.registration.contact_status import get_contact_status
 from backend.verification.profile_protection import (
     ProtectedProfileError,
     PROTECTED_FIELDS,
@@ -22,7 +26,7 @@ def require_verified_email(request):
         request.cookies.get(COOKIE_NAME)
     )
 
-    if not email:
+    if not email or get_account_purpose(email) == "restore":
         raise HTTPException(
             status_code=401,
             detail="Please sign in first.",
@@ -41,6 +45,7 @@ def read_profile(request: Request, response: Response):
     return {
         "account_email": email,
         "profile": profile,
+        "contact_status": get_contact_status(profile),
     }
 
 
@@ -120,6 +125,43 @@ def update_profile(
     return {
         "account_email": email,
         "profile": profile,
+        "publication_success": published,
+    }
+
+
+@router.patch("/profile/contact-visibility")
+def update_contact_visibility(
+    values: dict,
+    request: Request,
+    response: Response,
+):
+    from backend.registration.contact_visibility import save_contact_visibility
+
+    response.headers["Cache-Control"] = "no-store"
+    require_same_origin(request)
+    email = require_verified_email(request)
+
+    try:
+        _, published = update_registration(
+            email,
+            lambda: save_contact_visibility(
+                email,
+                values.get("field"),
+                values.get("visibility"),
+            ),
+        )
+    except (ValueError, sqlite3.IntegrityError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=str(exc),
+        ) from exc
+
+    profile = get_profile(email)
+
+    return {
+        "account_email": email,
+        "profile": profile,
+        "contact_status": get_contact_status(profile),
         "publication_success": published,
     }
 
@@ -225,6 +267,9 @@ def profile_action(
             detail="Profile publication is not yet enabled.",
         )
 
+    if action == "delete":
+        revoke_account_credentials(email)
+
     try:
         profile = publish_action(email, action)
     except ValueError as exc:
@@ -240,6 +285,16 @@ def profile_action(
             status_code=503,
             detail="Unable to update the directory. Please try again.",
         ) from exc
+
+    if action == "delete":
+        revoke_account_credentials(email)
+        response.delete_cookie(
+            key=COOKIE_NAME,
+            path="/",
+            httponly=True,
+            secure=True,
+            samesite="lax",
+        )
 
     return {
         "account_email": email,

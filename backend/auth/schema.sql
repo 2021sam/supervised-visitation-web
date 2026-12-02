@@ -5,6 +5,8 @@ CREATE TABLE IF NOT EXISTS verification_tokens (
     expires_at INTEGER NOT NULL,
     consumed_at INTEGER,
     client_ip TEXT,
+    purpose TEXT NOT NULL DEFAULT 'sign_in'
+        CHECK (purpose IN ('register', 'sign_in', 'restore')),
 
     CHECK (length(token_hash) = 64),
     CHECK (expires_at > created_at),

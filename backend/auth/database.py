@@ -35,6 +35,22 @@ def initialize(database_path=DATABASE_PATH):
         connection.executescript(
             SCHEMA_PATH.read_text(encoding="utf-8")
         )
+        connection.execute("BEGIN IMMEDIATE")
+
+        columns = {
+            row[1] for row in connection.execute(
+                "PRAGMA table_info(verification_tokens)"
+            )
+        }
+
+        if "purpose" not in columns:
+            connection.execute(
+                "ALTER TABLE verification_tokens "
+                "ADD COLUMN purpose TEXT NOT NULL "
+                "DEFAULT 'sign_in' "
+                "CHECK (purpose IN ('register', 'sign_in', 'restore'))"
+            )
+
         connection.commit()
     finally:
         connection.close()

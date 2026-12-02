@@ -119,7 +119,8 @@
 }
 
 /* Profile save states */
-.registration-form button.profile-save {
+.registration-form button.profile-save,
+.registration-form button.publication-button {
   display: block;
   width: 100%;
   padding: 0.85rem 1rem;
@@ -163,4 +164,17 @@
     border: 0;
     border-top: 1px solid #aaa;
     margin: 2rem 0;
+}
+
+.registration-form button.publication-button {
+  background: #2563eb;
+}
+
+.registration-form button.publication-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.registration-form button.delete-button {
+  background: #b91c1c;
 }

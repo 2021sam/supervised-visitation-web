@@ -22,6 +22,17 @@ from backend.auth.sessions import (
     revoke_session,
 )
 from backend.auth.rate_limits import RateLimitExceeded
+from backend.registration.database import (
+    initialize as initialize_registration,
+    connect,
+)
+from backend.registration.account_lifecycle import (
+    get_account_purpose,
+    restore_account,
+)
+from backend.auth.account_closure import revoke_account_credentials
+from contextlib import closing
+
 
 
 class AuthAPITests(unittest.TestCase):
@@ -32,6 +43,18 @@ class AuthAPITests(unittest.TestCase):
 
         self.path = Path(temp.name) / "auth.db"
         initialize(self.path)
+
+        self.registration_path = Path(temp.name) / "registration.db"
+        initialize_registration(self.registration_path)
+
+        for function in (get_account_purpose, restore_account):
+            mock = patch(
+                f"backend.api.auth.{function.__name__}",
+                partial(function, database_path=self.registration_path),
+            )
+            mock.start()
+            self.addCleanup(mock.stop)
+
 
         self.origin = "https://directory.example.com"
         self.email = "provider@example.com"
@@ -75,6 +98,78 @@ class AuthAPITests(unittest.TestCase):
         token = issue_token(self.email, self.path)
         return self.verify(token)
 
+    def close_account(self):
+        with closing(connect(self.registration_path)) as db, db:
+            db.execute("""
+                INSERT INTO registrations (
+                    account_email, account_status, status
+                )
+                VALUES (?, 'deleted', 'deleted')
+            """, (self.email,))
+
+        revoke_account_credentials(self.email, self.path)
+
+    @patch("backend.api.auth.send_verification_email")
+    def test_restore_email_purpose(self, sender):
+        self.close_account()
+
+        with patch.dict(os.environ, {"AUTH_EMAIL_ENABLED": "1"}):
+            response = self.client.post(
+                "/api/auth/request",
+                json={"email": self.email},
+                headers=self.headers,
+            )
+
+        self.assertEqual(response.status_code, 200)
+        sender.assert_called_once_with(
+            self.email, self.origin,
+            client_ip="testclient",
+            purpose="restore",
+        )
+
+    def test_restore_existing_account(self):
+        self.close_account()
+
+        token = issue_token(
+            self.email, self.path, purpose="restore",
+        )
+
+        self.assertEqual(self.verify(token).status_code, 200)
+
+        with closing(connect(self.registration_path)) as db:
+            rows = db.execute(
+                "SELECT * FROM registrations"
+            ).fetchall()
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["account_status"], "active")
+        self.assertEqual(rows[0]["status"], "hidden")
+        self.assertEqual(rows[0]["contact_publication"], 0)
+        self.assertEqual(rows[0]["acceptance_cycle"], 1)
+        self.assertEqual(self.verify(token).status_code, 400)
+
+    def test_sign_in_cannot_restore_deleted_account(self):
+        self.close_account()
+
+        token = issue_token(
+            self.email, self.path, purpose="sign_in",
+        )
+
+        self.assertEqual(self.verify(token).status_code, 400)
+        self.assertEqual(
+            get_account_purpose(self.email, self.registration_path),
+            "restore",
+        )
+
+    def test_closed_account_credentials_revoked(self):
+        session = create_session(self.email, self.path)
+        token = issue_token(self.email, self.path)
+
+        self.close_account()
+
+        self.assertIsNone(get_session_email(session, self.path))
+        self.assertEqual(self.verify(token).status_code, 400)
+
     def test_unauthenticated_session(self):
         response = self.client.get("/api/auth/session")
 
@@ -110,6 +205,7 @@ class AuthAPITests(unittest.TestCase):
         sender.assert_called_once_with(
             self.email, self.origin,
             client_ip="testclient",
+            purpose="register",
         )
 
     @patch("backend.api.auth.send_verification_email")

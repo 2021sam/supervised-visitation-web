@@ -1,4 +1,8 @@
 import sqlite3
+
+from backend.registration.agreement_migration import (
+    migrate_acceptance_cycles,
+)
 from pathlib import Path
 
 from backend.verification.migrations import (
@@ -85,12 +89,30 @@ def initialize(database_path=DATABASE_PATH):
                 "PRAGMA table_info(registrations)"
             )
         }
+        if "account_status" not in registration_columns:
+            connection.execute(
+                "ALTER TABLE registrations "
+                "ADD COLUMN account_status TEXT NOT NULL "
+                "DEFAULT 'active' "
+                "CHECK (account_status IN ('active', 'deleted'))"
+            )
+
+        connection.execute(
+            "UPDATE registrations SET account_status = 'deleted' "
+            "WHERE status = 'deleted' AND account_status != 'deleted'"
+        )
+
         if "contact_publication" not in registration_columns:
             connection.execute(
                 "ALTER TABLE registrations "
                 "ADD COLUMN contact_publication INTEGER NOT NULL "
                 "DEFAULT 0 CHECK (contact_publication IN (0, 1))"
             )
+
+        migrate_acceptance_cycles(
+            connection,
+            SCHEMA_PATH.read_text(encoding="utf-8"),
+        )
 
         connection.commit()
     finally:

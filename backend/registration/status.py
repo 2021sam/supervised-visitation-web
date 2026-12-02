@@ -65,7 +65,10 @@ def change_status(email, action, database_path=DATABASE_PATH):
         if profile is None:
             raise ValueError("Save your profile first.")
 
-        if profile["status"] == "deleted":
+        if (
+            profile["account_status"] == "deleted"
+            or profile["status"] == "deleted"
+        ):
             raise ValueError("This profile has been deleted.")
 
         if action in ("publish", "publish_with_contact"):
@@ -78,9 +81,12 @@ def change_status(email, action, database_path=DATABASE_PATH):
         db.execute("""
             UPDATE registrations
             SET status = ?,
+                account_status = CASE
+                    WHEN ? = 'delete' THEN 'deleted'
+                    ELSE account_status
+                END,
                 contact_publication = CASE
                     WHEN ? = 'publish_with_contact' THEN 1
-                    WHEN ? = 'publish' THEN 0
                     ELSE contact_publication
                 END,
                 updated_at = CURRENT_TIMESTAMP,

@@ -6,6 +6,10 @@ import re
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from backend.registration.account_lifecycle import (
+    get_account_purpose,
+    restore_account,
+)
 from backend.auth.rate_limits import RateLimitExceeded
 from backend.auth.verification_email import send_verification_email
 from backend.auth.verification_tokens import consume_token
@@ -83,6 +87,7 @@ def request_verification(
         send_verification_email(
             email,
             origin,
+            purpose=get_account_purpose(email),
             client_ip=request.client.host if request.client else None,
         )
 
@@ -99,7 +104,7 @@ def request_verification(
         )
 
     return {
-        "message": "Check your email for a secure sign-in link."
+        "message": "Check your email for a secure account link."
     }
 
 
@@ -118,12 +123,30 @@ def verify_email(
             detail="Invalid verification link."
         )
 
-    email = consume_token(payload.token)
+    verification = consume_token(
+        payload.token, include_purpose=True
+    )
 
-    if email is None:
+    if verification is None:
         raise HTTPException(
             status_code=400,
             detail="Verification link is invalid or expired."
+        )
+
+    email = verification["email"]
+    purpose = verification["purpose"]
+    current_purpose = get_account_purpose(email)
+
+    if purpose == "restore":
+        if current_purpose != "restore" or not restore_account(email):
+            raise HTTPException(
+                status_code=400,
+                detail="Request a new account link.",
+            )
+    elif current_purpose == "restore":
+        raise HTTPException(
+            status_code=400,
+            detail="Request a new account restoration link.",
         )
 
     previous_token = request.cookies.get(COOKIE_NAME)
@@ -157,6 +180,9 @@ def session_status(
 
     token = request.cookies.get(COOKIE_NAME)
     email = get_session_email(token)
+
+    if email and get_account_purpose(email) == "restore":
+        email = None
 
     return {
         "authenticated": email is not None,

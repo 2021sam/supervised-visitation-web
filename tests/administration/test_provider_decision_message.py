@@ -8,6 +8,7 @@ from contextlib import closing
 from pathlib import Path
 
 from backend.verification.applications import get_application
+from backend.registration.database import initialize
 
 
 class ProviderDecisionMessageTests(unittest.TestCase):
@@ -17,23 +18,9 @@ class ProviderDecisionMessageTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
 
         self.database = Path(directory.name) / "test.db"
+        initialize(self.database)
 
         with closing(sqlite3.connect(self.database)) as db, db:
-            db.execute("""
-                CREATE TABLE provider_verifications (
-                    account_email TEXT PRIMARY KEY,
-                    court_listed TEXT,
-                    court_directory_url TEXT,
-                    state_code TEXT,
-                    status TEXT,
-                    submitted_at TEXT,
-                    approved_at TEXT,
-                    expires_at TEXT,
-                    review_notes TEXT,
-                    reviewed_by TEXT
-                )
-            """)
-
             db.execute("""
                 INSERT INTO provider_verifications (
                     account_email,

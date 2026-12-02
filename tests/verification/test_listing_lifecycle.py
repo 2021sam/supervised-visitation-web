@@ -12,6 +12,7 @@ from backend.registration.agreements import (
 )
 from backend.publication.rebuild import rebuild_directory
 from backend.registration.status import change_status
+from backend.registration.contact_visibility import save_contact_visibility
 
 import test_application_approval as fixtures
 
@@ -199,6 +200,100 @@ class ListingLifecycleTests(unittest.TestCase):
         """)
 
         self.assert_listing(True)
+
+    def test_independent_contact_visibility(self):
+        self.accept()
+        self.fixture.ready()
+        self.fixture.approve()
+        self.rebuild()
+
+        save_contact_visibility(
+            fixtures.EMAIL, "phone_visibility", "public",
+            self.fixture.path,
+        )
+
+        self.assert_listing(True, phone="9255550100")
+
+        save_contact_visibility(
+            fixtures.EMAIL, "email_visibility", "public",
+            self.fixture.path,
+        )
+
+        self.assert_listing(
+            True, phone="9255550100", email=fixtures.EMAIL,
+        )
+
+        save_contact_visibility(
+            fixtures.EMAIL, "phone_visibility", "hidden",
+            self.fixture.path,
+        )
+
+        self.assert_listing(True, email=fixtures.EMAIL)
+
+    def test_contact_visibility_requires_approval(self):
+        self.accept()
+        self.rebuild()
+
+        with self.assertRaises(ValueError):
+            save_contact_visibility(
+                fixtures.EMAIL, "phone_visibility", "public",
+                self.fixture.path,
+            )
+
+        self.assert_listing(False)
+
+    def test_contact_visibility_survives_republication(self):
+        self.accept()
+        self.fixture.ready()
+        self.fixture.approve()
+        self.rebuild()
+
+        change_status(
+            fixtures.EMAIL, "hide", self.fixture.path,
+        )
+
+        save_contact_visibility(
+            fixtures.EMAIL, "email_visibility", "public",
+            self.fixture.path,
+        )
+
+        self.assert_unlisted()
+
+        change_status(
+            fixtures.EMAIL, "publish", self.fixture.path,
+        )
+
+        self.rebuild()
+        self.assert_listing(True, email=fixtures.EMAIL)
+
+    def test_actual_contact_status(self):
+        from backend.registration.contact_status import get_contact_status
+        from backend.registration.profiles import get_profile
+
+        self.accept()
+        self.fixture.ready()
+        self.fixture.approve()
+        self.rebuild()
+
+        def status():
+            return get_contact_status(
+                get_profile(fixtures.EMAIL, self.fixture.path)
+            )
+
+        self.assertEqual(status(), {"phone": False, "email": False})
+
+        save_contact_visibility(
+            fixtures.EMAIL, "phone_visibility", "public",
+            self.fixture.path,
+        )
+
+        self.assertEqual(status(), {"phone": True, "email": False})
+
+        change_status(
+            fixtures.EMAIL, "hide", self.fixture.path,
+        )
+
+        self.assertEqual(status(), {"phone": False, "email": False})
 
     def test_rejected_listing_removed(self):
         self.accept()

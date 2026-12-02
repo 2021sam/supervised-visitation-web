@@ -21,7 +21,9 @@ import ProfilePhoto from './ProfilePhoto'
 import PreferredLocations from './PreferredLocations'
 import type { PreferredLocation } from '../types/preferredLocation'
 import PublicationActions from './PublicationActions'
+import ContactVisibility from './ContactVisibility'
 import { changePublication } from '../api/registration'
+import type { PublicationAction } from '../api/registration'
 import CredentialDocuments from './CredentialDocuments'
 import { useVerification } from './useVerification'
 import { isUnanswered, profileSnapshot } from './profileSnapshot'
@@ -38,6 +40,7 @@ export default function RegistrationForm() {
   const [photo, setPhoto] = useState<string | null>(null)
   const [profileSaved, setProfileSaved] = useState(false)
   const [profileStatus, setProfileStatus] = useState('hidden')
+  const [agreementAccepted, setAgreementAccepted] = useState(false)
   const [savedSnapshot, setSavedSnapshot] = useState('')
   const [saveFailed, setSaveFailed] = useState(false)
 
@@ -84,8 +87,6 @@ export default function RegistrationForm() {
           'hourly_rate',
           'driving_hourly_rate',
           'calendar_visibility',
-          'phone_visibility',
-          'email_visibility',
         ]) {
           initial[field] = source[field] ?? null
         }
@@ -104,8 +105,6 @@ export default function RegistrationForm() {
         initial.county = source.county ?? null
         initial.service_counties = source.service_counties ?? null
         initial.calendar_visibility ??= 'public'
-        initial.phone_visibility ??= 'public'
-        initial.email_visibility ??= 'public'
 
         setValues(initial)
         setLocations(data.profile?.preferred_locations ?? [])
@@ -260,6 +259,35 @@ export default function RegistrationForm() {
     }
   }
 
+  async function publish(action: PublicationAction) {
+    if (action === 'delete' &&
+        !window.confirm('Delete your account and remove your public listing? Historical agreements and records will be retained.')) return
+
+    setBusy(true)
+    setError('')
+    setMessage('')
+
+    try {
+      const result = await changePublication(action)
+
+      if (action === 'delete') {
+        window.location.reload()
+        return
+      }
+      setProfileStatus(String(result.profile?.status ?? profileStatus))
+      setMessage({
+        publish: 'Your profile has been published.',
+        publish_with_contact: 'Your profile has been published with your selected contact information.',
+        hide: 'Your profile has been unpublished.',
+        delete: 'Your account has been deleted.',
+      }[action])
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function textField(
     field: string,
     label: string,
@@ -289,7 +317,7 @@ export default function RegistrationForm() {
   }
 
   if (profileStatus === 'deleted') {
-    return <p>Your directory listing has been deleted.</p>
+    return <p>Your account has been deleted.</p>
   }
 
   return (
@@ -583,13 +611,11 @@ export default function RegistrationForm() {
           <PublicationActions
             status={profileStatus}
             disabled={busy || dirty || verification.submitting}
-            onChange={setProfileStatus}
+            onAgreementChange={setAgreementAccepted}
           />
         </>
       )}
 
-      {message && <p role="status">{message}</p>}
-      {error && <p role="alert">{error}</p>}
 
       <details>
         <summary>Professional Verification</summary>
@@ -808,50 +834,48 @@ export default function RegistrationForm() {
         )}
       </details>
       {profileSaved && verification.application?.status === 'approved' && (
-        <fieldset>
-          <legend>Contact Information Publication</legend>
+        <ContactVisibility profileStatus={profileStatus} />
+      )}
 
-          {(['phone', 'email'] as const).map((field) => (
-            <label key={field}>
-              {field === 'phone' ? 'Phone visibility' : 'Email visibility'}
-              <select
-                value={String(values[`${field}_visibility`] ?? 'public')}
-                onChange={(event) =>
-                  update(`${field}_visibility`, event.target.value)
-                }
-              >
-                <option value="public">Public</option>
-                <option value="verified">Verified users only</option>
-                <option value="hidden">Hidden</option>
-              </select>
-            </label>
-          ))}
+      {profileSaved && (
+        <>
+          {profileStatus !== 'active' && (
+            <button
+              type="button"
+              className="publication-button"
+              disabled={busy || dirty || verification.submitting || !agreementAccepted}
+              onClick={() => publish('publish')}
+            >
+              Publish Profile
+            </button>
+          )}
 
-          {dirty && <p>Save your changes before publishing.</p>}
+          {profileStatus === 'active' && (
+            <button
+              type="button"
+              className="publication-button"
+              disabled={busy || dirty || verification.submitting}
+              onClick={() => publish('hide')}
+            >
+              Unpublish Profile
+            </button>
+          )}
+
+          <hr className="listing-management-divider" />
 
           <button
             type="button"
+            className="publication-button delete-button"
             disabled={busy || dirty || verification.submitting}
-            onClick={async () => {
-              setBusy(true)
-              setError('')
-              setMessage('')
-
-              try {
-                const result = await changePublication('publish_with_contact')
-                setProfileStatus(String(result.profile?.status ?? profileStatus))
-                setMessage('Your profile has been published with your selected contact information.')
-              } catch (err) {
-                setError((err as Error).message)
-              } finally {
-                setBusy(false)
-              }
-            }}
+            onClick={() => publish('delete')}
           >
-            Publish with Contact Info
+            Delete Account
           </button>
-        </fieldset>
+        </>
       )}
+
+      {message && <p role="status">{message}</p>}
+      {error && <p role="alert">{error}</p>}
     </form>
   )
 }

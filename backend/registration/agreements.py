@@ -34,6 +34,11 @@ def is_accepted(db, registration_id, agreement=None):
         SELECT accepted_at
         FROM provider_agreement_acceptances
         WHERE registration_id = ?
+          AND acceptance_cycle = (
+              SELECT acceptance_cycle
+              FROM registrations
+              WHERE registration_id = provider_agreement_acceptances.registration_id
+          )
           AND agreement_version = ?
           AND agreement_sha256 = ?
           AND agreement_text IS NOT NULL
@@ -55,7 +60,7 @@ def get_agreement(email, database_path=DATABASE_PATH):
     with closing(connect(database_path)) as db:
         profile = db.execute(
             """
-            SELECT registration_id
+            SELECT registration_id, acceptance_cycle
             FROM registrations
             WHERE account_email = ?
               AND status != 'deleted'
@@ -97,7 +102,7 @@ def accept_agreement(email, values, database_path=DATABASE_PATH):
 
         profile = db.execute(
             """
-            SELECT registration_id
+            SELECT registration_id, acceptance_cycle
             FROM registrations
             WHERE account_email = ?
               AND status != 'deleted'
@@ -112,12 +117,13 @@ def accept_agreement(email, values, database_path=DATABASE_PATH):
             """
             INSERT INTO provider_agreement_acceptances (
                 registration_id,
+                acceptance_cycle,
                 agreement_version,
                 agreement_sha256,
                 agreement_text,
                 publication_consent
             )
-            VALUES (?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, 1)
             ON CONFLICT DO UPDATE SET
                 agreement_text = excluded.agreement_text,
                 publication_consent = 1,
@@ -126,6 +132,7 @@ def accept_agreement(email, values, database_path=DATABASE_PATH):
             """,
             (
                 profile["registration_id"],
+                profile["acceptance_cycle"],
                 agreement["version"],
                 agreement["sha256"],
                 agreement["text"],
@@ -143,6 +150,11 @@ def has_accepted_agreement(db, registration_id):
         SELECT 1
         FROM provider_agreement_acceptances
         WHERE registration_id = ?
+          AND acceptance_cycle = (
+              SELECT acceptance_cycle
+              FROM registrations
+              WHERE registration_id = provider_agreement_acceptances.registration_id
+          )
           AND agreement_text IS NOT NULL
           AND publication_consent = 1
         LIMIT 1
@@ -163,7 +175,7 @@ def agreement_history(db, registration_id):
         FROM provider_agreement_acceptances
         WHERE registration_id = ?
           AND agreement_text IS NOT NULL
-        ORDER BY accepted_at DESC
+        ORDER BY acceptance_cycle DESC, accepted_at DESC
         """,
         (registration_id,),
     ).fetchall()

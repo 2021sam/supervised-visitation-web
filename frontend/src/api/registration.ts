@@ -14,6 +14,10 @@ export interface RegistrationResponse {
   account_email: string
   profile: ProfilePayload | null
   publication_success?: boolean | null
+  contact_status?: {
+    phone: boolean
+    email: boolean
+  }
 }
 
 async function request(values?: ProfilePayload): Promise<RegistrationResponse> {
@@ -61,6 +65,34 @@ export async function changePublication(
       typeof data.detail === 'string'
         ? data.detail
         : 'Unable to update your listing.',
+    )
+  }
+
+  return data
+}
+
+export async function saveContactVisibility(
+  field: 'phone_visibility' | 'email_visibility',
+  visibility: string,
+): Promise<RegistrationResponse> {
+  const response = await fetch(
+    '/api/registration/profile/contact-visibility',
+    {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ field, visibility }),
+    },
+  )
+
+  const data = await response.json()
+
+  if (!response.ok) {
+    throw new Error(
+      typeof data.detail === 'string'
+        ? data.detail
+        : 'Unable to update contact visibility.',
     )
   }
 

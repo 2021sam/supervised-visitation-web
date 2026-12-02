@@ -27,7 +27,7 @@ class RegistrationDatabaseTests(unittest.TestCase):
 
     def test_tables_and_field_count(self):
         expected = {
-            "registrations": 176,
+            "registrations": 178,
             "registration_availability": 5,
             "registration_rates": 8,
         }
@@ -61,6 +61,8 @@ class RegistrationDatabaseTests(unittest.TestCase):
         """, (self.provider_id,)).fetchone()
 
         self.assertEqual(row["status"], "hidden")
+        self.assertEqual(row["account_status"], "active")
+        self.assertEqual(row["acceptance_cycle"], 0)
         self.assertEqual(row["country_code"], "US")
         self.assertEqual(row["address_visibility"], "hidden")
         self.assertEqual(row["terms_accepted"], 0)

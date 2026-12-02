@@ -1,8 +1,6 @@
 import './Agreement.css'
 import ReactMarkdown from 'react-markdown'
 import { useEffect, useState } from 'react'
-import { changePublication } from '../api/registration'
-import type { PublicationAction } from '../api/registration'
 import {
   fetchAgreement,
   acceptAgreement,
@@ -12,13 +10,13 @@ import type { ProviderAgreement } from '../api/agreements'
 interface Props {
   status: string
   disabled: boolean
-  onChange: (status: string) => void
+  onAgreementChange: (accepted: boolean) => void
 }
 
 export default function PublicationActions({
   status,
   disabled,
-  onChange,
+  onAgreementChange,
 }: Props) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -35,7 +33,10 @@ export default function PublicationActions({
 
     fetchAgreement()
       .then(data => {
-        if (active) setAgreement(data)
+        if (active) {
+          setAgreement(data)
+          onAgreementChange(data.accepted)
+        }
       })
       .catch((err: Error) => {
         if (active) setError(err.message)
@@ -49,38 +50,19 @@ export default function PublicationActions({
     (agreement.accepted || (accepted && consent))
   )
 
-  async function run(action: PublicationAction) {
-    if (
-      action === 'delete' &&
-      !window.confirm('Permanently remove your directory listing?')
-    ) return
+  async function saveAgreement() {
+    if (!agreement || !canPublish) return
 
     setBusy(true)
     setMessage('')
     setError('')
 
     try {
-      if (action === 'publish') {
-        if (!agreement || !canPublish) {
-          throw new Error('Both acceptances are required.')
-        }
-
-        if (!agreement.accepted) {
-          await acceptAgreement(agreement)
-          setAgreement(await fetchAgreement())
-        }
-      }
-
-      const result = await changePublication(action)
-
-      onChange(String(result.profile?.status ?? status))
-
-      setMessage({
-        publish: 'Your profile has been published.',
-        publish_with_contact: 'Your profile has been published with contact information.',
-        hide: 'Your profile has been unpublished.',
-        delete: 'Your directory listing has been deleted.',
-      }[action])
+      await acceptAgreement(agreement)
+      const saved = await fetchAgreement()
+      setAgreement(saved)
+      onAgreementChange(saved.accepted)
+      setMessage('Agreement accepted.')
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -172,40 +154,15 @@ export default function PublicationActions({
         </>
       )}
 
-      {status !== 'deleted' && (
-        <div style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '0.75rem',
-        }}>
-          {(status !== 'active' || (agreement && !agreement.accepted)) && (
-            <button
-              type="button"
-              disabled={disabled || busy || !canPublish}
-              onClick={() => run('publish')}
-            >
-              Publish Profile
-            </button>
-          )}
-
-          {status === 'active' && (
-            <button
-              type="button"
-              disabled={disabled || busy}
-              onClick={() => run('hide')}
-            >
-              Unpublish Profile
-            </button>
-          )}
-
-          <button
-            type="button"
-            disabled={disabled || busy}
-            onClick={() => run('delete')}
-          >
-            Delete Profile
-          </button>
-        </div>
+      {agreement && !agreement.accepted && (
+        <button
+          type="button"
+          className="profile-save unsaved"
+          disabled={disabled || busy || !canPublish}
+          onClick={saveAgreement}
+        >
+          {busy ? 'Saving...' : 'Accept Agreement'}
+        </button>
       )}
 
       {message && <p role="status">{message}</p>}

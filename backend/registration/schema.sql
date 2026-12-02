@@ -226,6 +226,9 @@ CREATE TABLE IF NOT EXISTS registrations (
     privacy_version TEXT,
 
     -- Registration lifecycle
+    acceptance_cycle INTEGER NOT NULL DEFAULT 0,
+    account_status TEXT NOT NULL DEFAULT 'active'
+        CHECK (account_status IN ('active', 'deleted')),
     status TEXT NOT NULL DEFAULT 'hidden'
         CHECK (status IN ('active', 'hidden', 'deleted')),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -401,6 +404,7 @@ CREATE INDEX IF NOT EXISTS idx_registration_locations_provider
 CREATE TABLE IF NOT EXISTS provider_agreement_acceptances (
     registration_id INTEGER NOT NULL
         REFERENCES registrations(registration_id),
+    acceptance_cycle INTEGER NOT NULL DEFAULT 0,
     agreement_version TEXT NOT NULL,
     agreement_sha256 TEXT NOT NULL,
     agreement_text TEXT,
@@ -410,6 +414,7 @@ CREATE TABLE IF NOT EXISTS provider_agreement_acceptances (
     PRIMARY KEY (
         registration_id,
         agreement_version,
-        agreement_sha256
+        agreement_sha256,
+        acceptance_cycle
     )
 );

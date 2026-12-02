@@ -13,6 +13,7 @@ def send_verification_email(
     database_path=DATABASE_PATH,
     *,
     client_ip=None,
+    purpose="sign_in",
 ):
     email = email.strip().lower()
     base_url = base_url.rstrip("/")
@@ -34,18 +35,33 @@ def send_verification_email(
         raise ValueError("A trusted HTTPS website origin is required")
 
     token = issue_token(
-        email, database_path, client_ip=client_ip
+        email, database_path,
+        client_ip=client_ip,
+        purpose=purpose,
     )
 
     query = urlencode({"token": token})
     verification_url = f"{base_url}/verify#{query}"
 
-    subject = "Your secure sign-in link"
+    subject, instruction = {
+        "register": (
+            "Register Account",
+            "register your account",
+        ),
+        "sign_in": (
+            "Your secure sign-in link",
+            "sign in",
+        ),
+        "restore": (
+            "Restore Account",
+            "restore your existing account",
+        ),
+    }[purpose]
 
     body = (
         "Supervised Visitation Directory\n\n"
         "Use the following link to verify your email "
-        "address and sign in:\n\n"
+        f"address and {instruction}:\n\n"
         f"{verification_url}\n\n"
         "This link expires in 15 minutes and can "
         "only be used once.\n\n"

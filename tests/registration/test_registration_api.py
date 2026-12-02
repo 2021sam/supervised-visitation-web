@@ -22,6 +22,10 @@ from backend.registration.profiles import get_profile, save_profile
 from backend.registration.photo_storage import save_photo
 from backend.registration.updates import update_registration
 from backend.registration.publication import publish_action
+from backend.registration.account_lifecycle import get_account_purpose
+from backend.auth.account_closure import revoke_account_credentials
+from backend.auth.verification_tokens import issue_token, consume_token
+
 
 
 class RegistrationAPITests(unittest.TestCase):
@@ -43,6 +47,15 @@ class RegistrationAPITests(unittest.TestCase):
         self.directory_path = Path(temp.name) / "directory.db"
 
         patches = {
+            "backend.api.registration.get_account_purpose":
+                partial(get_account_purpose, database_path=self.path),
+            "backend.api.registration.revoke_account_credentials":
+                partial(revoke_account_credentials, database_path=self.auth_path),
+            "backend.database.supervisors.DATABASE":
+                self.directory_path,
+            "backend.database.supervisors.REGISTRATION_DATABASE":
+                self.path,
+
             "backend.api.registration.update_registration":
                 partial(
                     update_registration,
@@ -158,6 +171,40 @@ class RegistrationAPITests(unittest.TestCase):
             response.json()["profile"]["status"],
             "deleted",
         )
+
+    def test_delete_account_revokes_credentials(self):
+        self.prepare_publication_profile()
+        self.accept_listing_agreement()
+
+        before = get_profile(self.email, self.path)
+        session = self.client.cookies.get("sv_session")
+        second_session = create_session(self.email, self.auth_path)
+        token = issue_token(self.email, self.auth_path)
+
+        response = self.action("delete")
+        self.assertEqual(response.status_code, 200, response.text)
+
+        after = get_profile(self.email, self.path)
+
+        self.assertEqual(
+            after["registration_id"], before["registration_id"]
+        )
+        self.assertEqual(after["first_name"], before["first_name"])
+        self.assertEqual(after["account_status"], "deleted")
+        self.assertEqual(after["status"], "deleted")
+        self.assertIsNotNone(after["deleted_at"])
+
+        self.assertIsNone(get_session_email(session, self.auth_path))
+        self.assertIsNone(get_session_email(second_session, self.auth_path))
+        self.assertIsNone(consume_token(token, self.auth_path))
+        self.assertEqual(self.read().status_code, 401)
+
+        with closing(connect(self.path)) as db:
+            count = db.execute(
+                "SELECT COUNT(*) FROM provider_agreement_acceptances"
+            ).fetchone()[0]
+
+        self.assertEqual(count, 1)
 
     def test_hide_requires_authentication(self):
         self.assertEqual(self.action("hide").status_code, 401)
@@ -577,7 +624,7 @@ class RegistrationAPITests(unittest.TestCase):
                     )
 
             self.assertEqual(
-                self.action("publish").status_code, 422
+                self.action("publish").status_code, 401
             )
 
         self.assertEqual(eligibility.call_count, 2)
@@ -592,6 +639,7 @@ class RegistrationAPITests(unittest.TestCase):
         self.assertEqual(response.json(), {
             "account_email": self.email,
             "profile": None,
+            "contact_status": {"phone": False, "email": False},
         })
 
     def test_acquisition_information_not_disclosed(self):
@@ -622,7 +670,7 @@ class RegistrationAPITests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             set(response.json()),
-            {"account_email", "profile"},
+            {"account_email", "profile", "contact_status"},
         )
         self.assertEqual(
             response.json()["profile"]["first_name"],

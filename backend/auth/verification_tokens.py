@@ -19,7 +19,11 @@ def issue_token(
     database_path=DATABASE_PATH,
     *,
     client_ip=None,
+    purpose="sign_in",
 ):
+    if purpose not in ("register", "sign_in", "restore"):
+        raise ValueError("Invalid token purpose")
+
     email = email.strip().lower()
 
     if not email:
@@ -41,21 +45,25 @@ def issue_token(
                     email,
                     created_at,
                     expires_at,
-                    client_ip
+                    client_ip,
+                    purpose
                 )
-                VALUES (?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?)
             """, (
                 hash_token(token),
                 email,
                 now,
                 now + TOKEN_LIFETIME_SECONDS,
                 client_ip,
+                purpose,
             ))
 
     return token
 
 
-def consume_token(token, database_path=DATABASE_PATH):
+def consume_token(
+    token, database_path=DATABASE_PATH, *, include_purpose=False
+):
     if not token:
         return None
 
@@ -76,9 +84,15 @@ def consume_token(token, database_path=DATABASE_PATH):
                 return None
 
             row = db.execute("""
-                SELECT email
+                SELECT email, purpose
                 FROM verification_tokens
                 WHERE token_hash = ?
             """, (digest,)).fetchone()
+
+            if include_purpose:
+                return dict(row)
+
+            if row["purpose"] == "restore":
+                return None
 
             return row["email"]
