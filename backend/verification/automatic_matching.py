@@ -4,6 +4,10 @@ from backend.verification.acquisition_matching import normalize_county
 
 from contextlib import closing
 
+from backend.verification.automatic_extraction import (
+    explain_extracted_mismatch,
+)
+
 from backend.registration.database import DATABASE_PATH, connect
 from backend.verification.acquisition_matching import (
     find_acquisition_candidates,
@@ -50,6 +54,17 @@ def search_saved_profile(email, database_path=DATABASE_PATH):
             "supervisor_id": record["supervisor_id"],
             "name": record["name"],
             "county": record["county"],
+            "reasons": explain_extracted_mismatch({
+                "county": record["county"],
+                "state_code": record["state_code"],
+                "normalized_records": [{
+                    "name": record["name"],
+                    "contact": {
+                        "phones": [record["phone"]] if record["phone"] else [],
+                        "emails": [record["email"]] if record["email"] else [],
+                    },
+                }],
+            }, profile),
         }
         for record in records
         if last_name

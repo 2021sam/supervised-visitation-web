@@ -179,7 +179,8 @@ export default function RegistrationForm() {
       !profileSaved || dirty || busy ||
       verification.loading || verification.saving ||
       !verification.editable ||
-      verification.application ||
+      (verification.application &&
+        verification.application.status !== 'draft') ||
       courtMatch?.status !== 'exact_match' ||
       !courtMatch.source_url
     ) return
@@ -657,9 +658,12 @@ export default function RegistrationForm() {
           <div>
             <p>Possible court directory matches:</p>
             {courtMatch.candidates.map(candidate => (
-              <p key={candidate.supervisor_id}>
-                {candidate.name} — {candidate.county}
-              </p>
+              <div key={candidate.supervisor_id}>
+                <p>{candidate.name} — {candidate.county}</p>
+                {candidate.reasons.map((reason, index) => (
+                  <p key={index}>{reason}</p>
+                ))}
+              </div>
             ))}
           </div>
         )}

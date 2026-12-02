@@ -98,6 +98,7 @@ export interface CourtMatch {
     supervisor_id: number
     name: string
     county: string
+    reasons: string[]
   }[]
 }
 
