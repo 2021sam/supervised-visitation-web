@@ -14,6 +14,7 @@ def send_verification_email(
     *,
     client_ip=None,
     purpose="sign_in",
+    supervisor_id=None,
 ):
     email = email.strip().lower()
     base_url = base_url.rstrip("/")
@@ -40,7 +41,14 @@ def send_verification_email(
         purpose=purpose,
     )
 
-    query = urlencode({"token": token})
+    parameters = {"token": token}
+
+    if supervisor_id is not None:
+        if type(supervisor_id) is not int or supervisor_id >= 0:
+            raise ValueError("Invalid Supervisor.")
+        parameters["supervisor_id"] = supervisor_id
+
+    query = urlencode(parameters)
     verification_url = f"{base_url}/verify#{query}"
 
     subject, instruction = {

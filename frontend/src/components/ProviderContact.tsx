@@ -10,6 +10,14 @@ interface Props {
 export default function ProviderContact({ supervisor }: Props) {
   return (
     <div className="provider-contact">
+      {supervisor.credentialed === true &&
+        supervisor.supervisor_id < 0 && (
+          <div className="contact-row">
+            <a href={`/inquiry?supervisor_id=${supervisor.supervisor_id}`}>
+              Submit Inquiry
+            </a>
+          </div>
+        )}
       {supervisor.phone?.trim() && (
         <div className="contact-row">
           <svg viewBox="0 0 24 24" aria-label="Phone" role="img">

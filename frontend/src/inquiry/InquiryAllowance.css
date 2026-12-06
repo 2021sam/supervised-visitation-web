@@ -1,0 +1,40 @@
+.inquiry-allowance {
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.inquiry-allowance h3 {
+  margin: 0 0 14px;
+}
+
+.inquiry-allowance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.inquiry-allowance-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inquiry-allowance-grid strong {
+  font-size: 1.5rem;
+}
+
+.inquiry-allowance progress {
+  width: 100%;
+  accent-color: #2563eb;
+}
+
+.inquiry-allowance p {
+  margin: 12px 0;
+}
+
+.inquiry-limit-warning {
+  color: #b45309;
+  font-weight: 600;
+}

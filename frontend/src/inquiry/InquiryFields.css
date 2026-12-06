@@ -1,0 +1,73 @@
+.inquiry-fields details {
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+
+.inquiry-fields summary {
+  padding: 14px;
+  cursor: pointer;
+}
+
+.inquiry-fields summary span {
+  float: right;
+  color: #6b7280;
+  font-size: 0.85rem;
+}
+
+.inquiry-field-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 16px;
+}
+
+.inquiry-field-group label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inquiry-field-group input,
+.inquiry-field-group textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  font: inherit;
+}
+
+@media (max-width: 600px) {
+  .inquiry-field-group {
+    grid-template-columns: 1fr;
+  }
+}
+
+.inquiry-special-field {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inquiry-special-field legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+.inquiry-field-group .inquiry-checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.inquiry-checkbox input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin: 0;
+}

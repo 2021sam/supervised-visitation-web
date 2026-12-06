@@ -10,10 +10,16 @@ import type { AuthSession } from '../api/auth'
 import RegistrationForm from '../registration/RegistrationForm'
 import './AuthPanel.css'
 
-export default function AuthPanel({ profilePage = false }: { profilePage?: boolean }) {
+export default function AuthPanel({
+  profilePage = false,
+  supervisorId,
+}: {
+  profilePage?: boolean
+  supervisorId?: number
+}) {
   const [session, setSession] = useState<AuthSession | null>(null)
   const [email, setEmail] = useState('')
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(supervisorId !== undefined)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -43,6 +49,17 @@ export default function AuthPanel({ profilePage = false }: { profilePage?: boole
     return () => { active = false }
   }, [])
 
+  const [inquirySupervisorId] = useState(() => {
+    const value = new URLSearchParams(
+      window.location.hash.slice(1),
+    ).get('supervisor_id')
+
+    if (!value || !/^-[1-9][0-9]*$/.test(value)) return undefined
+
+    const id = Number(value)
+    return Number.isSafeInteger(id) ? id : undefined
+  })
+
   useEffect(() => {
     if (token) {
       window.history.replaceState(null, '', '/verify')
@@ -56,7 +73,7 @@ export default function AuthPanel({ profilePage = false }: { profilePage?: boole
     setMessage('')
 
     try {
-      const result = await requestSignIn(email.trim())
+      const result = await requestSignIn(email.trim(), supervisorId ?? inquirySupervisorId)
       setMessage(result.message)
     } catch (err) {
       setError((err as Error).message)
@@ -74,7 +91,11 @@ export default function AuthPanel({ profilePage = false }: { profilePage?: boole
       setSession(result)
       setToken('')
       setOpen(false)
-      window.location.assign('/profile')
+      window.location.assign(
+        inquirySupervisorId !== undefined
+          ? `/inquiry?supervisor_id=${inquirySupervisorId}`
+          : '/profile'
+      )
     } catch (err) {
       setError((err as Error).message)
     } finally {

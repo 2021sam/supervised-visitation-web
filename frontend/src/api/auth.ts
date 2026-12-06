@@ -29,8 +29,14 @@ async function authRequest<T>(
   return data as T
 }
 
-export function requestSignIn(email: string) {
-  return authRequest<{ message: string }>('request', { email })
+export function requestSignIn(
+  email: string,
+  supervisorId?: number,
+) {
+  return authRequest<{ message: string }>('request', {
+    email,
+    supervisor_id: supervisorId,
+  })
 }
 
 export function verifyEmail(token: string) {
