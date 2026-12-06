@@ -14,6 +14,7 @@ import InquiryAllowance from './InquiryAllowance'
 import InquiryPrivacyWarning from './InquiryPrivacyWarning'
 import InquiryFields from './InquiryFields'
 import InquiryConsent from './InquiryConsent'
+import InquirySuccessAnimation from './InquirySuccessAnimation'
 import './InquiryForm.css'
 
 interface Props {
@@ -182,7 +183,11 @@ export default function InquiryForm({
         {busy ? 'Please wait...' : 'Submit Inquiry'}
       </button>
 
-      {message && <p role="status">{message}</p>}
+      {message === 'Your inquiry was emailed to the Supervisor.' ? (
+        <InquirySuccessAnimation />
+      ) : message ? (
+        <p role="status">{message}</p>
+      ) : null}
       {error && <p role="alert">{error}</p>}
 
       {retryId !== null && (

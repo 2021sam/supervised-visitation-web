@@ -1,0 +1,97 @@
+.inquiry-success {
+  margin: 24px 0;
+  padding: 24px 16px;
+  text-align: center;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 14px;
+  color: #14532d;
+}
+
+.inquiry-delivery-scene {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+.inquiry-success h2 {
+  font-size: 1.5rem;
+  margin: 8px 0 16px;
+}
+
+.inquiry-success p {
+  margin: 8px 0;
+}
+
+.inquiry-flying-bird {
+  animation: inquiry-bird-flight 2.3s ease-in-out forwards;
+}
+
+.inquiry-bird-wing {
+  animation: inquiry-wing-flap 0.18s ease-in-out 13 alternate;
+}
+
+.inquiry-delivery-check {
+  opacity: 0;
+  animation: inquiry-check-appear 0.4s ease-out 2.2s forwards;
+}
+
+.inquiry-return-directory {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 12px 24px;
+  background: #2563eb;
+  color: white;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+@keyframes inquiry-bird-flight {
+  0% {
+    transform: translate(45px, 100px);
+    opacity: 1;
+  }
+  45% {
+    transform: translate(145px, 45px);
+    opacity: 1;
+  }
+  85% {
+    transform: translate(230px, 80px);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(250px, 90px);
+    opacity: 0;
+  }
+}
+
+@keyframes inquiry-wing-flap {
+  from { transform: rotate(-25deg); }
+  to { transform: rotate(30deg); }
+}
+
+@keyframes inquiry-check-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inquiry-flying-bird {
+    display: none;
+    animation: none;
+  }
+
+  .inquiry-delivery-check {
+    animation: none;
+    opacity: 1;
+  }
+}
