@@ -160,6 +160,7 @@ export default function App() {
         style={{ display: 'flex', gap: '20px',
           justifyContent: 'center', flexWrap: 'wrap',
           margin: '16px 0' }}>
+        <a href="/promotion/index.html">Beta Promotion</a>
         <a href="/demo/index.html">Interactive Demo</a>
         <a href="/demo/index.html#overview">How It Works</a>
       </nav>
