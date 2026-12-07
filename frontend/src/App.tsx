@@ -161,7 +161,7 @@ export default function App() {
           justifyContent: 'center', flexWrap: 'wrap',
           margin: '16px 0' }}>
         <a href="/demo/index.html">Interactive Demo</a>
-        <a href="/demo/index.html#overview">Bird's-Eye View</a>
+        <a href="/demo/index.html#overview">How It Works</a>
       </nav>
       <h1>Supervised Visitation Directory</h1>
       <p>Find supervised visitation providers nationwide.</p>
