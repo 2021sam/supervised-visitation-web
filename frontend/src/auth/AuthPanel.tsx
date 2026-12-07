@@ -151,7 +151,7 @@ export default function AuthPanel({
             <button
               onClick={() => window.location.assign('/profile')}
             >
-              My Provider Profile
+              My Supervisor Profile
             </button>
           )}
           <button disabled={busy} onClick={handleLogout}>
@@ -162,7 +162,7 @@ export default function AuthPanel({
         <>
           <div className="auth-toolbar">
             <button onClick={() => setOpen(!open)}>
-              {open ? 'Close' : 'Sign in / Register'}
+              {open ? 'Close' : supervisorId !== undefined ? 'Sign In / Register' : 'Supervisor Sign In / Register'}
             </button>
           </div>
 
@@ -171,7 +171,7 @@ export default function AuthPanel({
               className="auth-form"
               onSubmit={handleRequest}
             >
-              <h2>Sign in or register</h2>
+              <h2>{supervisorId !== undefined ? 'Sign in or register' : 'Supervisor Sign In or Register'}</h2>
               <p>No password required.</p>
 
               <label htmlFor="auth-email">
