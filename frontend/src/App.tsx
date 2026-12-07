@@ -163,6 +163,17 @@ export default function App() {
         <a href="/demo/index.html">Interactive Demo</a>
         <a href="/demo/index.html#overview">How It Works</a>
       </nav>
+      <img
+        src="/images/svd.png"
+        alt="SVD logo"
+        style={{
+          display: 'block',
+          width: '240px',
+          maxWidth: '100%',
+          height: 'auto',
+          margin: '0 auto',
+        }}
+      />
       <h1>Supervised Visitation Directory</h1>
       <p>Find supervised visitation providers nationwide.</p>
 
