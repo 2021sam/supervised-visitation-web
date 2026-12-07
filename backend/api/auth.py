@@ -13,6 +13,8 @@ from backend.registration.account_lifecycle import (
 from backend.auth.rate_limits import RateLimitExceeded
 from backend.auth.verification_email import send_verification_email
 from backend.auth.verification_tokens import consume_token
+from backend.administration.database import DATABASE_PATH as ADMIN_DATABASE
+
 from backend.auth.sessions import (
     create_session,
     get_session_email,
@@ -160,6 +162,7 @@ def verify_email(
 
     if previous_token:
         revoke_session(previous_token)
+        revoke_session(previous_token, ADMIN_DATABASE)
 
     response.set_cookie(
         key=COOKIE_NAME,
@@ -208,6 +211,7 @@ def logout(
 
     if token:
         revoke_session(token)
+        revoke_session(token, ADMIN_DATABASE)
 
     response.delete_cookie(
         key=COOKIE_NAME,

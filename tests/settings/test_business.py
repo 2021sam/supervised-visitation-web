@@ -9,7 +9,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from backend.main import app
-from backend.registration.database import initialize, connect
+from backend.administration.database import initialize, connect
 from backend.settings.business import DEFAULT_SETTINGS
 
 
@@ -25,7 +25,7 @@ class BusinessSettingsTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
 
-        self.database = Path(directory.name) / "registration.db"
+        self.database = Path(directory.name) / "admin.db"
         initialize(self.database)
 
         connection_patch = patch(

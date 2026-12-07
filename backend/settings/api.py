@@ -14,7 +14,7 @@ from fastapi import (
 from pydantic import BaseModel, Field
 
 from backend.administration.authorization import require_local_administrator
-from backend.registration.database import connect
+from backend.administration.database import connect
 from backend.settings.business import get_settings, save_settings
 
 

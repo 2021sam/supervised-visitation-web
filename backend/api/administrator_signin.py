@@ -7,6 +7,8 @@ from backend.api.auth import (
     VerificationRequest,
     require_same_origin,
 )
+from backend.administration.database import DATABASE_PATH as ADMIN_DATABASE
+
 from backend.auth.sessions import (
     create_session,
     revoke_session,
@@ -38,12 +40,13 @@ def administrator_signin(
             detail="Review link is invalid, expired or already used.",
         )
 
-    session_token = create_session(result["email"])
+    session_token = create_session(result["email"], ADMIN_DATABASE)
 
     previous_token = request.cookies.get(COOKIE_NAME)
 
     if previous_token:
         revoke_session(previous_token)
+        revoke_session(previous_token, ADMIN_DATABASE)
 
     response.set_cookie(
         key=COOKIE_NAME,

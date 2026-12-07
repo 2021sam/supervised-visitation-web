@@ -26,7 +26,7 @@ class AdministratorAuthorizationTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
 
-        self.database = Path(temporary.name) / "auth.db"
+        self.database = Path(temporary.name) / "admin.db"
         initialize(self.database)
 
         environment = patch.dict(os.environ, {
@@ -37,7 +37,7 @@ class AdministratorAuthorizationTests(unittest.TestCase):
 
         session_lookup = patch(
             "backend.administration.authorization.get_session_email",
-            side_effect=lambda token: get_session_email(
+            side_effect=lambda token, database_path=None: get_session_email(
                 token, self.database
             ),
         )

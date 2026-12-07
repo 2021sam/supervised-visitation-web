@@ -4,6 +4,7 @@ from fastapi import HTTPException, Request
 
 from backend.api.auth import COOKIE_NAME
 from backend.auth.sessions import get_session_email
+from backend.administration.database import DATABASE_PATH as ADMIN_DATABASE
 from backend.administration.allowlist import (
     is_administrator,
     administrator_emails,
@@ -54,7 +55,7 @@ def require_administrator(request: Request) -> str:
         )
 
     token = request.cookies.get(COOKIE_NAME)
-    email = get_session_email(token)
+    email = get_session_email(token, ADMIN_DATABASE)
 
     if not email:
         raise HTTPException(

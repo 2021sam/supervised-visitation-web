@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from backend.main import app
 from backend.legal.documents import DOCUMENTS
 from backend.legal.agreements import current_agreement
-from backend.registration.database import initialize, connect
+from backend.administration.database import initialize, connect
 from backend.settings.business import DEFAULT_SETTINGS, save_settings
 
 
@@ -22,7 +22,7 @@ class LegalDocumentTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
 
-        self.database = Path(directory.name) / "registration.db"
+        self.database = Path(directory.name) / "admin.db"
         initialize(self.database)
 
         connection = patch(
@@ -31,6 +31,14 @@ class LegalDocumentTests(unittest.TestCase):
         )
         connection.start()
         self.addCleanup(connection.stop)
+
+        rendering_connection = patch(
+            "backend.legal.rendering.connect",
+            side_effect=lambda: connect(self.database),
+        )
+        rendering_connection.start()
+        self.addCleanup(rendering_connection.stop)
+
 
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
@@ -59,6 +67,7 @@ class LegalDocumentTests(unittest.TestCase):
                 "contact_email": "new-contact@example.com",
             })
 
+            db.commit()
             revised = current_agreement(db)
 
         self.assertEqual(original, revised)
@@ -89,6 +98,7 @@ class LegalDocumentTests(unittest.TestCase):
                 "business_structure": "LLC",
             })
 
+            db.commit()
             revised = current_agreement(db)
 
         self.assertNotEqual(

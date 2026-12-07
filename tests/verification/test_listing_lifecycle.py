@@ -39,6 +39,22 @@ class ListingLifecycleTests(unittest.TestCase):
         self.addCleanup(self.fixture.doCleanups)
         self.fixture.setUp()
 
+        from backend.administration.database import (
+            initialize as initialize_admin,
+            connect as connect_admin,
+        )
+
+        self.admin_path = self.fixture.root / "admin.db"
+        initialize_admin(self.admin_path)
+
+        admin_patch = patch(
+            "backend.legal.rendering.connect",
+            side_effect=lambda: connect_admin(self.admin_path),
+        )
+        admin_patch.start()
+        self.addCleanup(admin_patch.stop)
+
+
         self.directory = self.fixture.root / "directory.db"
 
         self.fixture.execute("""
@@ -156,7 +172,7 @@ class ListingLifecycleTests(unittest.TestCase):
         self.assertTrue(original["accepted"])
         self.assertEqual(self.rebuild(), 1)
 
-        with closing(connect(self.fixture.path)) as db, db:
+        with closing(connect(self.admin_path)) as db, db:
             settings = get_settings(db)
             settings["contact_email"] = "new-contact@example.com"
             save_settings(db, settings)
@@ -169,7 +185,7 @@ class ListingLifecycleTests(unittest.TestCase):
         self.assertEqual(original["sha256"], unchanged["sha256"])
         self.assertEqual(original["history"], unchanged["history"])
 
-        with closing(connect(self.fixture.path)) as db, db:
+        with closing(connect(self.admin_path)) as db, db:
             settings = get_settings(db)
             settings.update({
                 "business_name": "Zyxe LLC",

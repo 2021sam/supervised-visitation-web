@@ -2,11 +2,15 @@
 
 import re
 
+from contextlib import closing
+
+from backend.administration.database import connect
 from backend.settings.business import get_settings
 
 
 def render_document(text, db, *, agreement=False):
-    settings = get_settings(db)
+    with closing(connect()) as admin_db:
+        settings = get_settings(admin_db)
 
     fields = {
         "BUSINESS_NAME": settings["business_name"],

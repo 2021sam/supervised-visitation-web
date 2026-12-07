@@ -2,6 +2,10 @@
 
 from contextlib import asynccontextmanager
 
+from backend.administration.database import (
+    initialize as initialize_admin_database,
+)
+
 from fastapi import FastAPI
 from backend.legal.documents import router as legal_router
 from backend.settings.api import router as business_settings_router
@@ -28,6 +32,7 @@ from backend.api.supervisors import router as supervisors_router
 
 @asynccontextmanager
 async def lifespan(_app):
+    initialize_admin_database()
     initialize_registration_database()
     initialize_auth_database()
     initialize_inquiry_database()

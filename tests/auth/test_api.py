@@ -44,6 +44,17 @@ class AuthAPITests(unittest.TestCase):
         self.path = Path(temp.name) / "auth.db"
         initialize(self.path)
 
+        self.admin_path = Path(temp.name) / "admin.db"
+        initialize(self.admin_path)
+
+        admin_patch = patch(
+            "backend.api.auth.ADMIN_DATABASE",
+            self.admin_path,
+        )
+        admin_patch.start()
+        self.addCleanup(admin_patch.stop)
+
+
         self.registration_path = Path(temp.name) / "registration.db"
         initialize_registration(self.registration_path)
 
@@ -74,6 +85,10 @@ class AuthAPITests(unittest.TestCase):
         ):
             mock = patch(
                 f"backend.api.auth.{function.__name__}",
+                (
+                    lambda token, database_path=self.path:
+                        revoke_session(token, database_path)
+                ) if function is revoke_session else
                 partial(function, database_path=self.path),
             )
             mock.start()
