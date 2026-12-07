@@ -11,6 +11,21 @@ import InquiryPage from './inquiry/InquiryPage'
 const pathname = window.location.pathname
 const isAdmin = pathname === '/admin'
 
+const pageTitles: Record<string, string> = {
+  '/': 'Find a Supervisor',
+  '/profile': 'Supervisor Profile',
+  '/inquiry': 'Visitation Inquiry',
+  '/admin': 'Administration',
+}
+
+const pageTitle = pathname.startsWith('/legal/')
+  ? pathname.split('/').pop()?.split('-')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ')
+  : pageTitles[pathname] || 'Find a Supervisor'
+
+document.title = `SVD – ${pageTitle}`
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {isAdmin

@@ -156,6 +156,13 @@ export default function App() {
   return (
     <main>
       <AuthPanel />
+      <nav aria-label="SVD demonstration"
+        style={{ display: 'flex', gap: '20px',
+          justifyContent: 'center', flexWrap: 'wrap',
+          margin: '16px 0' }}>
+        <a href="/demo/index.html">Interactive Demo</a>
+        <a href="/demo/index.html#overview">Bird's-Eye View</a>
+      </nav>
       <h1>Supervised Visitation Directory</h1>
       <p>Find supervised visitation providers nationwide.</p>
 
