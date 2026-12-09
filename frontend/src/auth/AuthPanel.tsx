@@ -13,13 +13,15 @@ import './AuthPanel.css'
 export default function AuthPanel({
   profilePage = false,
   supervisorId,
+  submissionId,
 }: {
   profilePage?: boolean
   supervisorId?: number
+  submissionId?: number
 }) {
   const [session, setSession] = useState<AuthSession | null>(null)
   const [email, setEmail] = useState('')
-  const [open, setOpen] = useState(supervisorId !== undefined)
+  const [open, setOpen] = useState(supervisorId !== undefined || submissionId !== undefined)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -60,6 +62,17 @@ export default function AuthPanel({
     return Number.isSafeInteger(id) ? id : undefined
   })
 
+  const [intakeSubmissionId] = useState(() => {
+    const value = new URLSearchParams(
+      window.location.hash.slice(1),
+    ).get('submission_id')
+
+    if (!value || !/^[1-9][0-9]*$/.test(value)) return undefined
+
+    const id = Number(value)
+    return Number.isSafeInteger(id) ? id : undefined
+  })
+
   useEffect(() => {
     if (token) {
       window.history.replaceState(null, '', '/verify')
@@ -73,7 +86,11 @@ export default function AuthPanel({
     setMessage('')
 
     try {
-      const result = await requestSignIn(email.trim(), supervisorId ?? inquirySupervisorId)
+      const result = await requestSignIn(
+        email.trim(),
+        supervisorId ?? inquirySupervisorId,
+        submissionId ?? intakeSubmissionId,
+      )
       setMessage(result.message)
     } catch (err) {
       setError((err as Error).message)
@@ -92,9 +109,11 @@ export default function AuthPanel({
       setToken('')
       setOpen(false)
       window.location.assign(
-        inquirySupervisorId !== undefined
-          ? `/inquiry?supervisor_id=${inquirySupervisorId}`
-          : '/profile'
+        intakeSubmissionId !== undefined
+          ? `/intake?submission_id=${intakeSubmissionId}`
+          : inquirySupervisorId !== undefined
+            ? `/inquiry?supervisor_id=${inquirySupervisorId}`
+            : '/profile'
       )
     } catch (err) {
       setError((err as Error).message)

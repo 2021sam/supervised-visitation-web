@@ -22,6 +22,7 @@ export default function InquiryConsent({
 
       <span>
         I have read the privacy warning and
+        mandatory reporting notice and
         authorize SVD to email all completed
         inquiry information, including my
         verified email address, directly to

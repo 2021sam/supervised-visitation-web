@@ -39,6 +39,7 @@ TOKEN_PATTERN = re.compile(
 class EmailRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     supervisor_id: int | None = Field(default=None, lt=0)
+    submission_id: int | None = Field(default=None, gt=0)
 
 
 class VerificationRequest(BaseModel):
@@ -94,6 +95,11 @@ def request_verification(
             **(
                 {"supervisor_id": payload.supervisor_id}
                 if payload.supervisor_id is not None
+                else {}
+            ),
+            **(
+                {"submission_id": payload.submission_id}
+                if payload.submission_id is not None
                 else {}
             ),
             client_ip=request.client.host if request.client else None,

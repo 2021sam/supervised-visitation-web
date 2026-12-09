@@ -7,6 +7,7 @@ import AdminPage from './administration/AdminPage'
 import LegalPage from './legal/LegalPage'
 import LegalFooter from './legal/LegalFooter'
 import InquiryPage from './inquiry/InquiryPage'
+import IntakePage from './intake/IntakePage'
 
 const pathname = window.location.pathname
 const isAdmin = pathname === '/admin'
@@ -15,6 +16,7 @@ const pageTitles: Record<string, string> = {
   '/': 'Find a Supervisor',
   '/profile': 'Supervisor Profile',
   '/inquiry': 'Visitation Inquiry',
+  '/intake': 'Visitation Intake',
   '/admin': 'Administration',
 }
 
@@ -34,6 +36,8 @@ createRoot(document.getElementById('root')!).render(
         ? <ProfilePage />
         : pathname === '/inquiry'
           ? <InquiryPage />
+          : pathname === '/intake'
+          ? <IntakePage />
           : pathname.startsWith('/legal/')
           ? <LegalPage />
           : <App />}

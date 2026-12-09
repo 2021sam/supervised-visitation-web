@@ -9,7 +9,8 @@ from pathlib import Path
 
 @contextmanager
 def delivery_lock(database_path, submission_id):
-    directory = Path(database_path).parent / "inquiry_locks"
+    database_path = Path(database_path)
+    directory = database_path.parent / f"{database_path.stem}_locks"
     directory.mkdir(mode=0o700, exist_ok=True)
 
     path = directory / f"{int(submission_id)}.lock"

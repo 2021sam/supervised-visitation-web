@@ -1,3 +1,4 @@
+import IntakeSpecialField from '../intake/IntakeSpecialField'
 import './InquiryFields.css'
 import InquirySpecialFields from './InquirySpecialFields'
 import type {
@@ -9,6 +10,8 @@ interface Props {
   fields: FieldGroups
   values: InquiryValues
   disabled: boolean
+  yesNoUnknownFields?: string[]
+  checkboxFields?: string[]
   onChange: (field: string, value: string) => void
 }
 
@@ -29,12 +32,22 @@ export default function InquiryFields({
   fields,
   values,
   disabled,
+  yesNoUnknownFields = [],
+  checkboxFields = [],
   onChange,
 }: Props) {
   return (
     <div className="inquiry-fields">
       {Object.entries(fields).map(([group, entries]) => {
-        const completed = Object.keys(entries).filter(
+        const visibleEntries = Object.entries(entries).filter(
+          ([field]) => ![
+            'report_agency',
+            'report_date',
+            'report_reference',
+          ].includes(field) || values.previous_report === 'Yes'
+        )
+
+        const completed = visibleEntries.map(([field]) => field).filter(
           field => values[field]?.trim()
         ).length
 
@@ -43,12 +56,33 @@ export default function InquiryFields({
             <summary>
               <strong>{titles[group] || group}</strong>
               <span>
-                {completed} / {Object.keys(entries).length}
+                {completed} / {visibleEntries.length}
               </span>
             </summary>
 
             <div className="inquiry-field-group">
-              {Object.entries(entries).map(([field, label]) => (
+              {group === 'Safety Screening & Mandatory Reporting' && (
+                <p>
+                  Professional Supervisors may be legally required
+                  to report suspected child abuse or neglect.
+                  If you suspect child abuse or neglect, you are
+                  encouraged to report it directly to the
+                  appropriate authorities.
+                </p>
+              )}
+
+              {visibleEntries.map(([field, label]) => (
+                checkboxFields.includes(field) ||
+                yesNoUnknownFields.includes(field) ? (
+                  <IntakeSpecialField
+                    key={field}
+                    label={label}
+                    value={values[field] || ''}
+                    checkbox={checkboxFields.includes(field)}
+                    disabled={disabled}
+                    onChange={value => onChange(field, value)}
+                  />
+                ) :
                 ['service_requested', 'number_of_children',
                   'children_ages'].includes(field) ? (
                   <InquirySpecialFields
@@ -67,6 +101,14 @@ export default function InquiryFields({
                     'additional_information',
                     'court_restrictions',
                     'special_needs',
+                    'medical_conditions',
+                    'allergies',
+                    'medications',
+                    'safety_notes',
+                    'court_order_notes',
+                    'transport_restrictions',
+                    'other_restrictions',
+                    'scheduling_details',
                   ].includes(field) ? (
                     <textarea
                       value={values[field] || ''}
@@ -82,7 +124,12 @@ export default function InquiryFields({
                       type={
                         field === 'requester_phone'
                           ? 'tel'
-                          : field === 'preferred_start_date'
+                          : [
+                            'preferred_start_date',
+                            'client_dob',
+                            'court_order_date',
+                            'report_date',
+                          ].includes(field)
                             ? 'date'
                             : 'text'
                       }

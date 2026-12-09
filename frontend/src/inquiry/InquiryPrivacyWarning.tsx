@@ -41,6 +41,17 @@ export default function InquiryPrivacyWarning() {
         comfortable sharing.
       </p>
 
+      <h3>Mandatory Reporting Notice</h3>
+
+      <p>
+        Professional Supervisors may be legally
+        required to report suspected child abuse
+        or neglect to the appropriate authorities.
+        If you suspect child abuse or neglect,
+        you are encouraged to report it directly
+        to the appropriate authorities.
+      </p>
+
       <p>
         This inquiry is not a formal intake,
         service agreement, or acceptance of

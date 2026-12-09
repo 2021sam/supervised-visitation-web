@@ -13,7 +13,7 @@ from backend.inquiry.submissions import (
 )
 
 
-def build_email(snapshot):
+def build_email(snapshot, submission_id=None):
     lines = [
         "Supervised Visitation Directory",
         "",
@@ -46,6 +46,14 @@ def build_email(snapshot):
         "",
         "https://supervisedvisitproviders.com",
     ])
+
+    if submission_id is not None:
+        lines.extend([
+            "",
+            "Authorize Intake:",
+            "https://supervisedvisitproviders.com"
+            f"/intake?submission_id={submission_id}",
+        ])
 
     return "\n".join(lines)
 
@@ -99,7 +107,7 @@ def _notify_supervisor(
     send_email(
         row["recipient_email"],
         "New Visitation Inquiry",
-        build_email(snapshot),
+        build_email(snapshot, submission_id),
     )
 
     mark_notified(submission_id, database_path)
