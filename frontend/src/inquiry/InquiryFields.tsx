@@ -1,3 +1,4 @@
+import CourtLocationField from './CourtLocationField'
 import IntakeSpecialField from '../intake/IntakeSpecialField'
 import './InquiryFields.css'
 import InquirySpecialFields from './InquirySpecialFields'
@@ -32,7 +33,13 @@ export default function InquiryFields({
   fields,
   values,
   disabled,
-  yesNoUnknownFields = [],
+  yesNoUnknownFields = [
+    'substance_abuse',
+    'alcohol_abuse',
+    'mental_health',
+    'substance_treatment',
+    'substance_testing',
+  ],
   checkboxFields = [],
   onChange,
 }: Props) {
@@ -72,6 +79,16 @@ export default function InquiryFields({
               )}
 
               {visibleEntries.map(([field, label]) => (
+                ['court_state', 'court_county'].includes(field) ? (
+                  <CourtLocationField
+                    key={field}
+                    field={field}
+                    label={label}
+                    values={values}
+                    disabled={disabled}
+                    onChange={onChange}
+                  />
+                ) :
                 checkboxFields.includes(field) ||
                 yesNoUnknownFields.includes(field) ? (
                   <IntakeSpecialField

@@ -200,6 +200,56 @@ class InquiryAPITests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         self.sender.assert_not_called()
 
+    def test_safety_and_court_fields(self):
+        self.sign_in()
+
+        values = {
+            "requester_name": "Test Client",
+            "court_state": "California",
+            "court_county": "Contra Costa",
+            "case_number": "TEST-123",
+            "substance_abuse": "Yes",
+            "alcohol_abuse": "No",
+            "mental_health": "Unknown",
+            "substance_treatment": "Yes",
+            "substance_testing": "No",
+        }
+
+        response = self.client.put(
+            "/api/inquiry",
+            json=values,
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.submit().status_code, 200)
+
+        self.sender.assert_called_once()
+        body = self.sender.call_args.args[2]
+
+        for field, value in values.items():
+            self.assertIn(value, body)
+
+        self.assertIn("Alcohol abuse concerns: No", body)
+        self.assertIn("Substance abuse concerns: Yes", body)
+        self.assertIn("Court-ordered alcohol or drug testing: No", body)
+
+    def test_invalid_safety_fields(self):
+        self.sign_in()
+
+        for field in (
+            "substance_abuse",
+            "alcohol_abuse",
+            "mental_health",
+            "substance_treatment",
+            "substance_testing",
+        ):
+            response = self.client.put(
+                "/api/inquiry",
+                json={field: "Invalid"},
+                headers=self.headers,
+            )
+            self.assertEqual(response.status_code, 422)
+
     def test_no_cache(self):
         self.sign_in()
         response = self.client.get("/api/inquiry")

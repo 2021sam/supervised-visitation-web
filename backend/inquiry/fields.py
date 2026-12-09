@@ -47,6 +47,11 @@ FIELD_GROUPS = {
         "protective_order": "Protective or restraining order",
         "court_restrictions": "Court-ordered restrictions",
         "special_needs": "Special accommodations needed",
+        "substance_abuse": "Substance abuse concerns",
+        "alcohol_abuse": "Alcohol abuse concerns",
+        "mental_health": "Mental health-related safety concerns",
+        "substance_treatment": "Court-ordered substance abuse treatment",
+        "substance_testing": "Court-ordered alcohol or drug testing",
     },
     "payment": {
         "payment_responsibility": "Who is responsible for payment",
@@ -60,6 +65,14 @@ ALLOWED_FIELDS = {
     field
     for group in FIELD_GROUPS.values()
     for field in group
+}
+
+YES_NO_UNKNOWN_FIELDS = {
+    "substance_abuse",
+    "alcohol_abuse",
+    "mental_health",
+    "substance_treatment",
+    "substance_testing",
 }
 
 MAX_FIELD_LENGTH = 2000
@@ -87,6 +100,9 @@ def validate_fields(values):
             raise ValueError(f"Value too long for {field}.")
 
         if value:
+            if field in YES_NO_UNKNOWN_FIELDS:
+                if value not in ("Yes", "No", "Unknown"):
+                    raise ValueError(f"Invalid selection for {field}.")
             cleaned[field] = value
 
     return cleaned

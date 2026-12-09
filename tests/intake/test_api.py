@@ -93,7 +93,17 @@ class IntakeAPITests(unittest.TestCase):
 
         save_inquiry(
             self.email,
-            {"requester_name": "Test Client"},
+            {
+                "requester_name": "Test Client",
+                "court_state": "California",
+                "court_county": "Contra Costa",
+                "case_number": "TEST-123",
+                "substance_abuse": "Yes",
+                "alcohol_abuse": "No",
+                "mental_health": "Unknown",
+                "substance_treatment": "Yes",
+                "substance_testing": "No",
+            },
             self.database,
         )
 
@@ -420,6 +430,42 @@ class IntakeAPITests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.sender.assert_not_called()
+
+    def test_inherited_safety_and_court_fields(self):
+        self.sign_in(self.supervisor)
+        self.assertEqual(self.authorize().status_code, 200)
+
+        self.sign_in(self.email)
+        response = self.read()
+        self.assertEqual(response.status_code, 200)
+
+        values = response.json()["form_data"]
+
+        expected = {
+            "court_state": "California",
+            "court_county": "Contra Costa",
+            "case_number": "TEST-123",
+            "substance_abuse": "Yes",
+            "alcohol_abuse": "No",
+            "mental_health": "Unknown",
+            "substance_treatment": "Yes",
+            "substance_testing": "No",
+        }
+
+        for field, value in expected.items():
+            self.assertEqual(values[field], value)
+
+        values["reporting_ack"] = "Yes"
+        values["intake_consent"] = "Yes"
+
+        response = self.submit(values)
+        self.assertEqual(response.status_code, 200)
+
+        self.sign_in(self.supervisor)
+        saved = self.read().json()["form_data"]
+
+        for field, value in expected.items():
+            self.assertEqual(saved[field], value)
 
     def test_no_cache(self):
         self.sign_in(self.supervisor)

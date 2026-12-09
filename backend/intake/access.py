@@ -1,7 +1,10 @@
 """Control access to visitation intake."""
 
 import json
-from backend.inquiry.fields import FIELD_GROUPS
+from backend.inquiry.fields import (
+    FIELD_GROUPS,
+    YES_NO_UNKNOWN_FIELDS as INQUIRY_YES_NO_UNKNOWN_FIELDS,
+)
 from backend.intake.fields import (
     FIELD_GROUPS as INTAKE_FIELDS,
     YES_NO_UNKNOWN_FIELDS,
@@ -91,7 +94,8 @@ def read_intake(submission_id, email):
         ),
         "yes_no_unknown_fields": (
             sorted(YES_NO_UNKNOWN_FIELDS)
-            if role == "client" or submitted is not None else []
+            if role == "client" or submitted is not None
+            else sorted(INQUIRY_YES_NO_UNKNOWN_FIELDS)
         ),
         "checkbox_fields": (
             sorted(CHECKBOX_FIELDS)
