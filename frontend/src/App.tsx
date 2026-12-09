@@ -163,6 +163,7 @@ export default function App() {
         <a href="/promotion/index.html">Beta Promotion</a>
         <a href="/demo/index.html">Interactive Demo</a>
         <a href="/how-it-works/index.html">How It Works</a>
+        <a href="/help/index.html">Help &amp; Feedback</a>
       </nav>
       <img
         src="/images/svd.png"
