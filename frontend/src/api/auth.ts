@@ -33,11 +33,13 @@ export function requestSignIn(
   email: string,
   supervisorId?: number,
   submissionId?: number,
+  family = false,
 ) {
   return authRequest<{ message: string }>('request', {
     email,
     supervisor_id: supervisorId,
     submission_id: submissionId,
+    family,
   })
 }
 

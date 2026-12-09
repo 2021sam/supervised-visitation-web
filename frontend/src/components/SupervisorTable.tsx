@@ -17,7 +17,10 @@ import PublishedPreferredLocations from './PublishedPreferredLocations'
 import ProviderVisibility from './ProviderVisibility'
 import './SupervisorTable.css'
 
+import type { AuthSession } from '../api/auth'
+
 interface Props {
+  session: AuthSession | null
   supervisors: Supervisor[]
   showDistance?: boolean
   languages: string[]
@@ -27,12 +30,13 @@ interface Props {
 
 export default function SupervisorTable({
   supervisors,
+  session,
   showDistance = false,
   languages,
   selectedLanguages,
   onLanguageChange,
 }: Props) {
-  const { records, updateEntry, storageError } = useCRM()
+  const { records, updateEntry, storageError, ready } = useCRM(session)
 
   const [showHidden, setShowHidden] = useState(false)
   const [languageFilterOpen, setLanguageFilterOpen] = useState(false)
@@ -90,6 +94,12 @@ export default function SupervisorTable({
     sort,
   )
 
+  if (!ready) {
+    return <p role="status">{storageError
+      ? 'Unable to load saved CRM information. Please refresh.'
+      : 'Loading CRM information...'}</p>
+  }
+
   if (supervisors.length === 0 && selectedLanguages.length === 0) {
     return <p>No supervisors found.</p>
   }
@@ -99,7 +109,7 @@ export default function SupervisorTable({
 
       {storageError && (
         <p role="alert">
-          Your changes could not be saved to browser storage.
+          Your CRM changes could not be saved.
         </p>
       )}
 

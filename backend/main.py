@@ -15,6 +15,8 @@ from backend.registration.database import (
 )
 from backend.api.inquiry import router as inquiry_router
 from backend.api.intake import router as intake_router
+from backend.api.crm import router as crm_router
+from backend.crm.database import initialize as initialize_crm_database
 from backend.inquiry.database import initialize as initialize_inquiry_database
 from backend.intake.database import initialize as initialize_intake_database
 from backend.api.auth import router as auth_router
@@ -39,6 +41,7 @@ async def lifespan(_app):
     initialize_auth_database()
     initialize_inquiry_database()
     initialize_intake_database()
+    initialize_crm_database()
     yield
 
 
@@ -53,6 +56,7 @@ app.include_router(legal_router)
 app.include_router(auth_router)
 app.include_router(inquiry_router)
 app.include_router(intake_router)
+app.include_router(crm_router)
 app.include_router(administration_router)
 app.include_router(business_settings_router)
 app.include_router(public_settings_router)

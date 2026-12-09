@@ -13,10 +13,12 @@ import type { Supervisor } from './types/supervisor'
 import type { State } from './types/state'
 import type { County } from './types/county'
 import AuthPanel from './auth/AuthPanel'
+import type { AuthSession } from './api/auth'
 import SafetyNotice from './legal/SafetyNotice'
 import './App.css'
 
 export default function App() {
+  const [session, setSession] = useState<AuthSession | null>(null)
   const [states, setStates] = useState<State[]>([])
   const [counties, setCounties] = useState<County[]>([])
   const [selectedState, setSelectedState] = useState('')
@@ -155,7 +157,7 @@ export default function App() {
 
   return (
     <main>
-      <AuthPanel />
+      <AuthPanel onSessionChange={setSession} />
       <nav aria-label="SVD demonstration"
         style={{ display: 'flex', gap: '20px',
           justifyContent: 'center', flexWrap: 'wrap',
@@ -233,7 +235,8 @@ export default function App() {
         <>
           <p>{filteredSupervisors.length} supervisors found</p>
           <SupervisorTable
-            key={searchMethod}
+            key={`${searchMethod}:${session === null ? 'loading' : session.email ?? 'anonymous'}`}
+            session={session}
             supervisors={filteredSupervisors}
             languages={languages}
             selectedLanguages={selectedLanguages}

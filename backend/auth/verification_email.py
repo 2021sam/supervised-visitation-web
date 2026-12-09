@@ -16,6 +16,7 @@ def send_verification_email(
     purpose="sign_in",
     supervisor_id=None,
     submission_id=None,
+    family=False,
 ):
     email = email.strip().lower()
     base_url = base_url.rstrip("/")
@@ -53,6 +54,9 @@ def send_verification_email(
         if type(submission_id) is not int or submission_id <= 0:
             raise ValueError("Invalid submission.")
         parameters["submission_id"] = submission_id
+
+    if family:
+        parameters["family"] = "1"
 
     query = urlencode(parameters)
     verification_url = f"{base_url}/verify#{query}"

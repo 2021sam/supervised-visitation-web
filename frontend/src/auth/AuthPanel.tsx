@@ -14,13 +14,23 @@ export default function AuthPanel({
   profilePage = false,
   supervisorId,
   submissionId,
+  onSessionChange,
 }: {
   profilePage?: boolean
   supervisorId?: number
   submissionId?: number
+  onSessionChange?: (session: AuthSession | null) => void
 }) {
   const [session, setSession] = useState<AuthSession | null>(null)
+  useEffect(() => {
+    onSessionChange?.(session)
+  }, [session, onSessionChange])
+
   const [email, setEmail] = useState('')
+  const [family, setFamily] = useState(() =>
+    new URLSearchParams(window.location.hash.slice(1))
+      .get('family') === '1'
+  )
   const [open, setOpen] = useState(supervisorId !== undefined || submissionId !== undefined)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -90,6 +100,7 @@ export default function AuthPanel({
         email.trim(),
         supervisorId ?? inquirySupervisorId,
         submissionId ?? intakeSubmissionId,
+        family,
       )
       setMessage(result.message)
     } catch (err) {
@@ -113,7 +124,7 @@ export default function AuthPanel({
           ? `/intake?submission_id=${intakeSubmissionId}`
           : inquirySupervisorId !== undefined
             ? `/inquiry?supervisor_id=${inquirySupervisorId}`
-            : '/profile'
+            : family ? '/' : '/profile'
       )
     } catch (err) {
       setError((err as Error).message)
@@ -180,8 +191,23 @@ export default function AuthPanel({
       ) : (
         <>
           <div className="auth-toolbar">
-            <button onClick={() => setOpen(!open)}>
-              {open ? 'Close' : supervisorId !== undefined ? 'Sign In / Register' : 'Supervisor Sign In / Register'}
+            {!profilePage && supervisorId === undefined && submissionId === undefined && (
+              <button onClick={() => {
+                setOpen(!open || !family)
+                setFamily(true)
+                setMessage('')
+                setError('')
+              }}>
+                {open && family ? 'Close' : 'Family Sign In'}
+              </button>
+            )}
+            <button onClick={() => {
+              setOpen(!open || family)
+              setFamily(false)
+              setMessage('')
+              setError('')
+            }}>
+              {open && !family ? 'Close' : supervisorId !== undefined ? 'Sign In / Register' : 'Supervisor Sign In / Register'}
             </button>
           </div>
 
@@ -190,7 +216,7 @@ export default function AuthPanel({
               className="auth-form"
               onSubmit={handleRequest}
             >
-              <h2>{supervisorId !== undefined ? 'Sign in or register' : 'Supervisor Sign In or Register'}</h2>
+              <h2>{family ? 'Family Sign In' : supervisorId !== undefined ? 'Sign in or register' : 'Supervisor Sign In or Register'}</h2>
               <p>No password required.</p>
 
               <label htmlFor="auth-email">

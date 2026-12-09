@@ -40,6 +40,7 @@ class EmailRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     supervisor_id: int | None = Field(default=None, lt=0)
     submission_id: int | None = Field(default=None, gt=0)
+    family: bool = False
 
 
 class VerificationRequest(BaseModel):
@@ -102,6 +103,7 @@ def request_verification(
                 if payload.submission_id is not None
                 else {}
             ),
+            **({"family": True} if payload.family else {}),
             client_ip=request.client.host if request.client else None,
         )
 
