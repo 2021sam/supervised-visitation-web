@@ -162,7 +162,7 @@ export default function App() {
           margin: '16px 0' }}>
         <a href="/promotion/index.html">Beta Promotion</a>
         <a href="/demo/index.html">Interactive Demo</a>
-        <a href="/demo/index.html#overview">How It Works</a>
+        <a href="/how-it-works/index.html">How It Works</a>
       </nav>
       <img
         src="/images/svd.png"
